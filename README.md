@@ -33,7 +33,7 @@ It tracks several Claude and Codex accounts side by side, including more than on
 ## Features
 
 - Shows each account's weekly quota next to its provider logo in the menu bar, as the remaining share by default or as the used share. A trailing `!` marks a failed last fetch. Values more than an hour old are dimmed, or shown with a hollow dot when `Color menu bar usage` is enabled.
-- The panel shows a weekly quota bar, colored by how much of the quota is used, and the reset time. Accounts that hold banked resets also show how many and the earliest listed expiry; for Claude, the line also says how many of them restore the weekly quota.
+- The panel shows a weekly quota bar, colored by how much of the quota is used, and the reset time. Accounts that hold banked resets also show how many and the earliest listed expiry, emphasized within 3 days of the expiry and in orange within the last day; for Claude, the line also says how many of them restore the weekly quota.
 - Accounts can be labeled, reordered by dragging, and hidden from the menu bar. An unlabeled account shows its sign-in email.
 - Fetches usage for all accounts on a schedule or for one account on demand. After a Claude OAuth rate limit, it waits before trying again.
 - Stores no tokens. Claude's `Statusline Only` mode disables Keychain and network access for Claude usage collection.

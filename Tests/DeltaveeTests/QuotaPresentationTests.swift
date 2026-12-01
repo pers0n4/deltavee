@@ -415,7 +415,7 @@ final class QuotaPresentationTests: XCTestCase {
       -> String?
     {
       QuotaPresentation.availableResetsText(
-        resets, mode: mode, now: now ?? before, timeFormat: .hour12)
+        resets, mode: mode, now: now ?? before, timeFormat: .hour12)?.text
     }
     let all = AvailableResets(count: 3, listedCount: 3, earliestListedExpiry: expiry)
     XCTAssertEqual(text(all), "3 resets · Use by Dec 1, 5:22 AM")
@@ -443,6 +443,55 @@ final class QuotaPresentationTests: XCTestCase {
     XCTAssertFalse(allDetails.contains("Unlisted"))
   }
 
+  /// The 3-day and 1-day bounds belong to the stronger level, the urgency rides only on the expiry
+  /// part, and the tooltip says it in words.
+  func testAvailableResetsExpiryUrgencyBoundaries() throws {
+    let expiry = try localDate(month: 12, day: 1, hour: 5, minute: 22)
+    let day: TimeInterval = 86400
+    func urgency(_ remaining: TimeInterval) -> QuotaPresentation.ResetExpiryUrgency {
+      QuotaPresentation.resetExpiryUrgency(expiry, now: expiry.addingTimeInterval(-remaining))
+    }
+    XCTAssertEqual(urgency(3 * day + 1), .none)
+    XCTAssertEqual(urgency(3 * day), .soon)
+    XCTAssertEqual(urgency(3 * day - 1), .soon)
+    XCTAssertEqual(urgency(day + 1), .soon)
+    XCTAssertEqual(urgency(day), .imminent)
+    XCTAssertEqual(urgency(day - 1), .imminent)
+    XCTAssertEqual(urgency(1), .imminent)
+    XCTAssertEqual(urgency(0), .none)
+    XCTAssertEqual(urgency(-1), .none)
+
+    let resets = AvailableResets(count: 3, listedCount: 3, earliestListedExpiry: expiry)
+    func line(_ remaining: TimeInterval, _ mode: TimeDisplayMode = .absolute)
+      -> QuotaPresentation.AvailableResetsLineText?
+    {
+      QuotaPresentation.availableResetsText(
+        resets, mode: mode, now: expiry.addingTimeInterval(-remaining), timeFormat: .hour12)
+    }
+    let imminent = try XCTUnwrap(line(day - 60, .relative))
+    XCTAssertEqual(imminent.summary, "3 resets")
+    XCTAssertEqual(imminent.expiry, "Expires in 23h 59m")
+    XCTAssertEqual(imminent.urgency, .imminent)
+    XCTAssertEqual(line(2 * day)?.expiry, "Use by Dec 1, 5:22 AM")
+    XCTAssertEqual(line(2 * day)?.urgency, .soon)
+    XCTAssertEqual(line(4 * day)?.urgency, QuotaPresentation.ResetExpiryUrgency.none)
+    let passed = try XCTUnwrap(line(0))
+    XCTAssertNil(passed.expiry)
+    XCTAssertEqual(passed.urgency, .none)
+
+    func details(_ remaining: TimeInterval) -> String? {
+      QuotaPresentation.availableResetsDetails(
+        resets, now: expiry.addingTimeInterval(-remaining), timeFormat: .hour12)
+    }
+    XCTAssertEqual(
+      details(day), "3 banked resets held. Earliest expiry: Dec 1, 2030 at 5:22 AM, within a day.")
+    XCTAssertEqual(
+      details(3 * day),
+      "3 banked resets held. Earliest expiry: Dec 1, 2030 at 5:22 AM, within 3 days.")
+    XCTAssertEqual(
+      details(3 * day + 1), "3 banked resets held. Earliest expiry: Dec 1, 2030 at 5:22 AM.")
+  }
+
   /// Claude says which limits each reset restores; the panel names how many restore the weekly quota
   /// when that is not all of them, and the tooltip gives each group its own earliest expiry.
   func testAvailableResetsNamesWeeklySubsetOnlyWhenMixed() throws {
@@ -450,7 +499,8 @@ final class QuotaPresentationTests: XCTestCase {
     let otherExpiry = try localDate(year: 2031, month: 3, day: 9, hour: 7, minute: 59)
     let now = weeklyExpiry.addingTimeInterval(-15 * 86400)
     func text(_ resets: AvailableResets) -> String? {
-      QuotaPresentation.availableResetsText(resets, mode: .absolute, now: now, timeFormat: .hour12)
+      QuotaPresentation.availableResetsText(
+        resets, mode: .absolute, now: now, timeFormat: .hour12)?.text
     }
     let mixed = AvailableResets(
       count: 4, listedCount: 4, earliestListedExpiry: weeklyExpiry, weeklyCount: 1,

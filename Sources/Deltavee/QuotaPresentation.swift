@@ -151,6 +151,29 @@ enum QuotaPresentation {
     "Rate limited · \(resumeText(release, mode: mode, now: now, timeFormat: timeFormat))"
   }
 
+  /// How close the earliest listed expiry is. The 3-day and 1-day bounds are chosen policy values,
+  /// not measurements: 3 days leaves time to plan usage, the last day is the final chance.
+  enum ResetExpiryUrgency: Equatable {
+    case none, soon, imminent
+  }
+
+  static func resetExpiryUrgency(_ expiry: Date, now: Date) -> ResetExpiryUrgency {
+    let remaining = expiry.timeIntervalSince(now)
+    guard remaining > 0 else { return .none }
+    if remaining <= 86400 { return .imminent }
+    if remaining <= 3 * 86400 { return .soon }
+    return .none
+  }
+
+  /// The banked-reset panel line, split so the expiry part can carry its own urgency color.
+  struct AvailableResetsLineText: Equatable {
+    var summary: String
+    /// `Use by …` or `Expires in …`; nil when the line shows no upcoming expiry.
+    var expiry: String?
+    var urgency: ResetExpiryUrgency = .none
+    var text: String { [summary, expiry].compactMap { $0 }.joined(separator: " · ") }
+  }
+
   /// Panel line for banked resets, e.g. `3 resets · Use by Dec 1, 5:22 AM`. Nil when there are none.
   /// When only some of the resets restore the weekly quota, the line says how many do, as in
   /// `4 resets · 1 weekly · Use by …`. When the response listed fewer resets than it counted, the expiry
@@ -158,21 +181,25 @@ enum QuotaPresentation {
   /// count is only what the last read reported, so the line says so instead of calling the resets held.
   static func availableResetsText(
     _ resets: AvailableResets, mode: TimeDisplayMode, now: Date, timeFormat: TimeFormat
-  ) -> String? {
+  ) -> AvailableResetsLineText? {
     guard resets.count > 0 else { return nil }
     var parts = ["\(resets.count) \(resets.count == 1 ? "reset" : "resets")"]
     if let weekly = resets.weeklyCount, weekly != resets.count { parts.append("\(weekly) weekly") }
     guard let expiry = resets.earliestListedExpiry else {
-      return parts.count == 1 ? "\(parts[0]) held" : parts.joined(separator: " · ")
+      return AvailableResetsLineText(
+        summary: parts.count == 1 ? "\(parts[0]) held" : parts.joined(separator: " · "))
     }
-    guard expiry > now else { return "Last reported: \(resets.count) · Expiry passed" }
+    guard expiry > now else {
+      return AvailableResetsLineText(summary: "Last reported: \(resets.count) · Expiry passed")
+    }
     // The expiry covers only the listed resets, so say how many those were.
     if let listed = resets.listedCount, !resets.listsAll { parts.append("\(listed) listed") }
-    parts.append(
-      mode == .absolute
+    return AvailableResetsLineText(
+      summary: parts.joined(separator: " · "),
+      expiry: mode == .absolute
         ? "Use by \(dateText(expiry, compact: true, timeFormat: timeFormat))"
-        : countdown(expiry, now: now, prefix: "Expires in "))
-    return parts.joined(separator: " · ")
+        : countdown(expiry, now: now, prefix: "Expires in "),
+      urgency: resetExpiryUrgency(expiry, now: now))
   }
 
   /// Full description for the tooltip and VoiceOver. Nil when there are no resets.
@@ -190,9 +217,16 @@ enum QuotaPresentation {
     if let listed = resets.listedCount, partial { text += " \(listed) listed." }
     if let expiry = resets.earliestListedExpiry {
       let date = dateText(expiry, compact: false, timeFormat: timeFormat)
+      // The color alone carries urgency in the panel, so VoiceOver and the tooltip say it in words.
+      let urgency =
+        switch resetExpiryUrgency(expiry, now: now) {
+        case .none: ""
+        case .soon: ", within 3 days"
+        case .imminent: ", within a day"
+        }
       text +=
         expiry > now
-        ? " \(partial ? "Earliest listed expiry" : "Earliest expiry"): \(date)."
+        ? " \(partial ? "Earliest listed expiry" : "Earliest expiry"): \(date)\(urgency)."
         : " \(partial ? "Earliest listed reset" : "Earliest reset") expired \(date)."
       if partial { text += " Unlisted resets may expire sooner." }
     }

@@ -329,23 +329,33 @@ struct RateLimitNote: View {
 }
 
 /// Banked resets under the status line, left-aligned with the reset time. Absent when there are none
-/// or when the observation did not report them.
+/// or when the observation did not report them. Only the expiry part takes the urgency style.
 struct AvailableResetsLine: View {
   let resets: AvailableResets
   let now: Date
   let resetTimeMode: TimeDisplayMode
   let timeFormat: TimeFormat
   var body: some View {
-    if let text = QuotaPresentation.availableResetsText(
+    if let line = QuotaPresentation.availableResetsText(
       resets, mode: resetTimeMode, now: now, timeFormat: timeFormat),
       let details = QuotaPresentation.availableResetsDetails(
         resets, now: now, timeFormat: timeFormat)
     {
       HStack {
-        Text(text).lineLimit(1).help(details).accessibilityLabel(details)
+        label(line).lineLimit(1).help(details).accessibilityLabel(details)
         Spacer(minLength: 0)
       }.font(.caption2).foregroundStyle(.secondary).monospacedDigit()
     }
+  }
+  private func label(_ line: QuotaPresentation.AvailableResetsLineText) -> Text {
+    guard let expiry = line.expiry else { return Text(line.summary) }
+    let styled =
+      switch line.urgency {
+      case .none: Text(expiry)
+      case .soon: Text(expiry).foregroundStyle(Color.primary)
+      case .imminent: Text(expiry).foregroundStyle(Color.orange)
+      }
+    return Text("\(line.summary) · \(styled)")
   }
 }
 
