@@ -52,20 +52,33 @@ final class ReadmeScreenshotTests: XCTestCase {
     model.document.settings.updatedTimeMode = .relative
     model.document.settings.transparentPanel = false
     let minute: TimeInterval = 60
-    let fakes: [(String, Provider, Double, TimeInterval, UsageSource)] = [
-      ("", .anthropic, 38, 2 * 24 * 60 + 5 * 60, .claudeOAuth),
-      ("Work", .anthropic, 74, 5 * 24 * 60 + 40, .claudeOAuth),
-      ("", .openai, 91, 22 * 60 + 15, .codexAppServer),
+    // The Claude account's resets expire within 3 days and the Codex account's within a day, so the
+    // images show both expiry emphasis levels.
+    let fakes: [(String, Provider, Double, TimeInterval, UsageSource, AvailableResets?)] = [
+      ("", .anthropic, 38, 2 * 24 * 60 + 5 * 60, .claudeOAuth, nil),
+      (
+        "Work", .anthropic, 74, 5 * 24 * 60 + 40, .claudeOAuth,
+        AvailableResets(
+          count: 4, listedCount: 4, earliestListedExpiry: now + (2 * 24 * 60 + 6 * 60) * minute,
+          weeklyCount: 1, weeklyEarliestExpiry: now + (2 * 24 * 60 + 6 * 60) * minute,
+          otherEarliestExpiry: now + 40 * 24 * 60 * minute)
+      ),
+      (
+        "", .openai, 91, 22 * 60 + 15, .codexAppServer,
+        AvailableResets(
+          count: 3, listedCount: 3, earliestListedExpiry: now + (18 * 60 + 30) * minute)
+      ),
     ]
     for (index, fake) in fakes.enumerated() {
-      let (name, provider, weekly, resetMinutes, source) = fake
+      let (name, provider, weekly, resetMinutes, source, resets) = fake
       let account = Account(
         name: name, provider: provider, configDir: "/fake/\(index)", order: index)
       model.document.accounts.append(account)
       model.states[account.id] = .ok(
         QuotaSnapshot(
           weeklyUsedPercent: weekly, weeklyResetsAt: now + resetMinutes * minute,
-          observedAt: now - Double(2 + index * 3) * minute, fetchedAt: now, source: source))
+          observedAt: now - Double(2 + index * 3) * minute, fetchedAt: now, source: source,
+          availableResets: resets))
     }
   }
 

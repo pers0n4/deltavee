@@ -26,7 +26,7 @@ Deltavee는 같은 제공자의 계정 여러 개를 포함해 Claude·Codex 계
 </p>
 
 <p align="center">
-  <img src=".github/images/panel-light.png" alt="Claude 계정 2개와 Codex 계정 1개의 주간 사용량 막대와 한도 초기화 시각을 표시한 라이트 모드 Deltavee 패널" width="368">
+  <img src=".github/images/panel-light.png" alt="Claude 계정 2개와 Codex 계정 1개의 주간 사용량 막대와 한도 초기화 시각, 두 번째 Claude 계정과 Codex 계정의 banked reset을 표시한 라이트 모드 Deltavee 패널" width="368">
   <img src=".github/images/panel-dark.png" alt="다크 모드로 표시한 같은 Deltavee 패널" width="368">
 </p>
 

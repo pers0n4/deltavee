@@ -26,7 +26,7 @@ It tracks several Claude and Codex accounts side by side, including more than on
 </p>
 
 <p align="center">
-  <img src=".github/images/panel-light.png" alt="Deltavee panel in light mode showing weekly quota bars and reset times for two Claude accounts and one Codex account" width="368">
+  <img src=".github/images/panel-light.png" alt="Deltavee panel in light mode showing weekly quota bars and reset times for two Claude accounts and one Codex account, with banked resets on the second Claude account and the Codex account" width="368">
   <img src=".github/images/panel-dark.png" alt="The same Deltavee panel in dark mode" width="368">
 </p>
 
