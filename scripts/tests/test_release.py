@@ -29,6 +29,8 @@ elif tool=='codesign':
 elif tool=='spctl':
  if not (pathlib.Path(args[-1])/'.ticket').exists():sys.exit(1)
 elif tool=='xcrun':
+ if args[:1]==['notarytool']:
+  with open(state/'notary-calls','a') as f:f.write(json.dumps(args)+'\\n')
  if args[:2]==['--find','notarytool']:print('/fixture/notarytool')
  elif args[:2]==['notarytool','submit']:
   n=count('submits');print('  id: 11111111-1111-1111-1111-111111111111')
@@ -82,10 +84,13 @@ with tempfile.TemporaryDirectory(prefix='deltavee-release-smoke-') as tmp:
   app=base/'home/Library/Caches/deltavee/dist/Deltavee.app';(app/'Contents/MacOS').mkdir(parents=True)
   (app/'Contents/MacOS/Deltavee').write_text('fixture executable')
   (app/'Contents/Info.plist').write_bytes(plistlib.dumps({'CFBundleShortVersionString':'0.1.0','CFBundleVersion':'1','CFBundleIdentifier':'dev.pers0n4.deltavee','DeltaveeUpdateRepository':'pers0n4/deltavee','DeltaveeSourceRevision':'a'*40}))
-  env=dict(os.environ,HOME=str(base/'home'),PATH=str(bin)+':/usr/bin:/bin',FIXTURE=str(base),FIXTURE_ROOT=str(repo),NOTARY_PROFILE='fixture-profile',REAL_GIT=real_git)
+  # Inherited release settings (such as an exported NOTARY_KEY) must not reach the fixtures.
+  inherited={k:v for k,v in os.environ.items() if not k.startswith(('NOTARY_','SIGN_','APP_VERSION','BUILD_NUMBER'))}
+  env=dict(inherited,HOME=str(base/'home'),PATH=str(bin)+':/usr/bin:/bin',FIXTURE=str(base),FIXTURE_ROOT=str(repo),NOTARY_PROFILE='fixture-profile',REAL_GIT=real_git)
   return base,repo,env
  def run(repo,env,script,success=True):
-  r=subprocess.run(['sh',str(repo/'scripts'/script)],env=env,capture_output=True,text=True)
+  # Run inside the fixture so a relative path written by a stub never lands in the real checkout.
+  r=subprocess.run(['sh',str(repo/'scripts'/script)],env=env,cwd=repo,capture_output=True,text=True)
   assert (r.returncode==0)==success,(script,r.returncode,r.stdout,r.stderr)
   return r
  def number(base,key):return int((base/key).read_text()) if (base/key).exists() else 0
@@ -101,20 +106,38 @@ with tempfile.TemporaryDirectory(prefix='deltavee-release-smoke-') as tmp:
   assert (r.returncode==0)==success,(name,r.returncode,r.stderr)
   assert 'private-builder' not in r.stderr
   print(name+': passed (isolated binary privacy check)')
- for case in ('ok','signed-tag','ssh-signed-tag','lightweight-tag','timeout','missingprofile','missingtag','dirty','tamper','remote-mismatch','existing','partial','digest-mismatch','no-ticket'):
-  base,repo,env=fixture(case);env['CASE']=case
+ key_auth=['--key',None,'--key-id','FIXTUREKEY1','--issuer','11111111-2222-3333-4444-555555555555']
+ def notary_calls(base):
+  path=base/'notary-calls'
+  return [json.loads(line) for line in path.read_text().splitlines()] if path.exists() else []
+ for case in ('ok','signed-tag','ssh-signed-tag','lightweight-tag','timeout','missingprofile','missingtag','dirty','tamper','remote-mismatch','existing','partial','digest-mismatch','no-ticket','apikey','apikey-timeout','apikey-and-profile','apikey-open-mode','apikey-no-issuer'):
+  base,repo,env=fixture(case);env['CASE']=case.replace('apikey-','') if case=='apikey-timeout' else case
   if case=='missingprofile':env['NOTARY_PROFILE']=''
-  if case in ('missingprofile','missingtag','dirty'):
+  if case.startswith('apikey'):
+   key=base/'AuthKey_FIXTUREKEY1.p8';key.write_text('fixture key');key.chmod(0o644 if case=='apikey-open-mode' else 0o600)
+   key_auth[1]=str(key)
+   env.update(NOTARY_KEY=str(key),NOTARY_KEY_ID='FIXTUREKEY1',NOTARY_ISSUER='11111111-2222-3333-4444-555555555555')
+   if case!='apikey-and-profile':env['NOTARY_PROFILE']=''
+   if case=='apikey-no-issuer':env['NOTARY_ISSUER']=''
+  rel=base/'home/Library/Caches/deltavee/releases/0.1.0-1'
+  if case in ('missingprofile','missingtag','dirty','apikey-and-profile','apikey-open-mode','apikey-no-issuer'):
    run(repo,env,'notarize.sh',False);assert number(base,'submits')==0
+   assert not (rel/'submission-started').exists() and notary_calls(base)==[]
   else:
-   if case=='timeout':
+   if case in ('timeout','apikey-timeout'):
     run(repo,env,'notarize.sh',False);run(repo,env,'notarize.sh');assert number(base,'submits')==1
    else:run(repo,env,'notarize.sh')
-   rel=base/'home/Library/Caches/deltavee/releases/0.1.0-1';archive=rel/'Deltavee-0.1.0-1.zip'
+   archive=rel/'Deltavee-0.1.0-1.zip'
    assert archive.exists() and number(base,'submits')==1
+   # Each call authenticates right after its subcommand, so the log output path stays last.
+   calls=notary_calls(base)
+   assert [c[1] for c in calls]==['submit','info','log'],(case,calls)
+   expected_auth=key_auth if case.startswith('apikey') else ['--keychain-profile','fixture-profile']
+   for c in calls:assert c[2:2+len(expected_auth)]==expected_auth,(case,c)
+   assert calls[-1][-1]==str(rel/'notary-log.json') and (rel/'notary-log.json').exists()
    if case=='tamper':archive.write_bytes(archive.read_bytes()+b'tampered')
    if case=='no-ticket':(rel/'Deltavee.app/.ticket').unlink()
-   success=case in ('ok','signed-tag','ssh-signed-tag','lightweight-tag','timeout')
+   success=case in ('ok','signed-tag','ssh-signed-tag','lightweight-tag','timeout','apikey','apikey-timeout')
    run(repo,env,'publish-release.sh',success)
    if case=='partial':run(repo,env,'publish-release.sh',False);assert number(base,'creates')==1
    if case in ('tamper','remote-mismatch','existing','no-ticket'):assert number(base,'creates')==0

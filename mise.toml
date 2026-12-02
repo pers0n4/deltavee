@@ -33,7 +33,7 @@ exec sh scripts/bundle.sh
 '''
 
 [tasks."release:notarize"]
-description = "Manually upload the signed app to Apple using NOTARY_PROFILE from ignored .env.production, wait, staple, and write ZIP/SHA-256 assets in ~/Library/Caches/deltavee; does not publish or install"
+description = "Manually upload the signed app to Apple using the App Store Connect API key (NOTARY_KEY) or NOTARY_PROFILE from ignored .env.production, wait, staple, and write ZIP/SHA-256 assets in ~/Library/Caches/deltavee; does not publish or install"
 env._.file = ".env.production"
 run = "sh scripts/notarize.sh"
 
