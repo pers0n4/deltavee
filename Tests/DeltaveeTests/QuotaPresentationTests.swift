@@ -492,8 +492,10 @@ final class QuotaPresentationTests: XCTestCase {
       details(3 * day + 1), "3 banked resets held. Earliest expiry: Dec 1, 2030 at 5:22 AM.")
   }
 
-  /// Claude says which limits each reset restores; the panel names how many restore the weekly quota
-  /// when that is not all of them, and the tooltip gives each group its own earliest expiry.
+  /// Claude says which limits each reset restores; the panel names how many fully restore the weekly
+  /// quota when that is not all of them, and the tooltip gives each group its own earliest expiry.
+  /// The other group is not described as leaving the weekly quota untouched, because a Fable limit
+  /// reset gives back the weekly usage spent on Fable models.
   func testAvailableResetsNamesWeeklySubsetOnlyWhenMixed() throws {
     let weeklyExpiry = try localDate(month: 12, day: 10, hour: 22, minute: 0)
     let otherExpiry = try localDate(year: 2031, month: 3, day: 9, hour: 7, minute: 59)
@@ -510,9 +512,12 @@ final class QuotaPresentationTests: XCTestCase {
       QuotaPresentation.availableResetsDetails(mixed, now: now, timeFormat: .hour12))
     XCTAssertTrue(details.hasPrefix("4 banked resets held."))
     XCTAssertTrue(
-      details.contains("1 restores the weekly quota, earliest expiry Dec 10, 2030 at 10:00 PM."))
+      details.contains(
+        "1 fully restores the weekly quota, earliest expiry Dec 10, 2030 at 10:00 PM."))
     XCTAssertTrue(
-      details.contains("3 restore other limits only, earliest expiry Mar 9, 2031 at 7:59 AM."))
+      details.contains(
+        "3 restore part of it or other limits, earliest expiry Mar 9, 2031 at 7:59 AM."))
+    XCTAssertFalse(details.contains("other limits only"))
     // The other group can expire first; the panel date then follows it and the groups keep theirs.
     let otherFirst = AvailableResets(
       count: 4, listedCount: 4, earliestListedExpiry: weeklyExpiry, weeklyCount: 1,
@@ -521,10 +526,10 @@ final class QuotaPresentationTests: XCTestCase {
       QuotaPresentation.availableResetsDetails(otherFirst, now: now, timeFormat: .hour12))
     XCTAssertTrue(
       otherFirstDetails.contains(
-        "1 restores the weekly quota, earliest expiry Mar 9, 2031 at 7:59 AM."))
+        "1 fully restores the weekly quota, earliest expiry Mar 9, 2031 at 7:59 AM."))
     XCTAssertTrue(
       otherFirstDetails.contains(
-        "3 restore other limits only, earliest expiry Dec 10, 2030 at 10:00 PM."))
+        "3 restore part of it or other limits, earliest expiry Dec 10, 2030 at 10:00 PM."))
 
     let allWeekly = AvailableResets(
       count: 2, listedCount: 2, earliestListedExpiry: weeklyExpiry, weeklyCount: 2,
@@ -536,6 +541,6 @@ final class QuotaPresentationTests: XCTestCase {
     XCTAssertTrue(
       try XCTUnwrap(
         QuotaPresentation.availableResetsDetails(noneWeekly, now: now, timeFormat: .hour12)
-      ).contains("None restores the weekly quota shown here."))
+      ).contains("None fully restores the weekly quota shown here."))
   }
 }

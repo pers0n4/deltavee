@@ -511,11 +511,14 @@ public struct ClaudeUsageCollector: Collector {
   /// account holds an unused reset (binary inspected 2026-11-24): `eligible` is true and a grant has
   /// `resets_left > 0`, is not `paused`, and has not reached `ends_at`. `usable_now`, `starts_at`, and
   /// `cooldown_until` describe when a reset can be redeemed, not whether it is held, so they are not read.
-  /// A grant restores the weekly quota when its `clears` lists `seven_day`, the window Deltavee shows; a
-  /// live grant with `type: weekly` and a sample with `type: full` both did
-  /// (https://github.com/steipete/CodexBar/issues/5073), so `type` is not read. A malformed grant is
-  /// skipped, as Claude Code does. A missing block, `eligible: false` (also returned for an outdated
-  /// `claude-cli` User-Agent version), or a malformed block leaves resets unknown.
+  /// A grant fully restores the weekly quota when its `clears` lists `seven_day`, the window Deltavee
+  /// shows; a live grant with `type: weekly` and a sample with `type: full` both did
+  /// (https://github.com/steipete/CodexBar/issues/5073), so `type` is not read. A grant without
+  /// `seven_day` can still restore part of that window: a Fable limit reset gives back only the weekly
+  /// usage spent on Fable models (https://support.claude.com/en/articles/17506494, checked 2026-12-08).
+  /// A malformed grant is skipped, as Claude Code does. A missing block, `eligible: false` (also
+  /// returned for an outdated `claude-cli` User-Agent version), or a malformed block leaves resets
+  /// unknown.
   static func availableResets(_ value: Any?, now: Date) -> AvailableResets? {
     guard let status = value as? [String: Any], status["eligible"] as? Bool == true,
       let grants = status["grants"] as? [Any]

@@ -152,12 +152,13 @@ public struct AvailableResets: Codable, Equatable, Sendable {
   /// Earliest expiry among the listed held resets, which is not necessarily the earliest one the
   /// account holds when the list is shorter than `count`. Nil when none listed has an expiry.
   public var earliestListedExpiry: Date?
-  /// Held resets that restore the weekly quota Deltavee shows; nil when the provider does not say which
-  /// limits each reset restores.
+  /// Held resets that fully restore the weekly quota Deltavee shows; nil when the provider does not
+  /// say which limits each reset restores.
   public var weeklyCount: Int?
   /// Earliest expiry among the resets in `weeklyCount`.
   public var weeklyEarliestExpiry: Date?
-  /// Earliest expiry among the held resets outside `weeklyCount`, which restore other limits only.
+  /// Earliest expiry among the held resets outside `weeklyCount`, which restore part of the weekly
+  /// quota or other limits only.
   public var otherEarliestExpiry: Date?
   public init(
     count: Int, listedCount: Int? = nil, earliestListedExpiry: Date? = nil, weeklyCount: Int? = nil,

@@ -175,7 +175,7 @@ enum QuotaPresentation {
   }
 
   /// Panel line for banked resets, e.g. `3 resets · Use by Dec 1, 5:22 AM`. Nil when there are none.
-  /// When only some of the resets restore the weekly quota, the line says how many do, as in
+  /// When only some of the resets fully restore the weekly quota, the line says how many do, as in
   /// `4 resets · 1 weekly · Use by …`. When the response listed fewer resets than it counted, the expiry
   /// is the earliest listed one and the line says how many were listed. Once that expiry passes, the
   /// count is only what the last read reported, so the line says so instead of calling the resets held.
@@ -237,12 +237,12 @@ enum QuotaPresentation {
           ?? "."
       }
       if weekly == 0 {
-        text += " None restores the weekly quota shown here."
+        text += " None fully restores the weekly quota shown here."
       } else {
-        text += " \(weekly) \(weekly == 1 ? "restores" : "restore") the weekly quota"
+        text += " \(weekly) fully \(weekly == 1 ? "restores" : "restore") the weekly quota"
         text += expiry(resets.weeklyEarliestExpiry)
         if others > 0 {
-          text += " \(others) \(others == 1 ? "restores" : "restore") other limits only"
+          text += " \(others) \(others == 1 ? "restores" : "restore") part of it or other limits"
           text += expiry(resets.otherEarliestExpiry)
         }
       }
