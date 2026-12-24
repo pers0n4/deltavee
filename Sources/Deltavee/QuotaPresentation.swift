@@ -96,11 +96,17 @@ enum QuotaPresentation {
     return countdown(reset, now: now, prefix: "Resets in ")
   }
 
+  /// Says in words what the panel and the menu bar show only by color or a hollow dot.
+  static let staleSuffix = " (more than 1 hour old)"
+
   static func updatedText(
     _ snapshot: QuotaSnapshot, mode: TimeDisplayMode, now: Date, timeFormat: TimeFormat
   ) -> String {
-    if mode == .relative { return "Updated \(elapsed(since: snapshot.observedAt, now: now))" }
-    return "Updated \(dateText(snapshot.observedAt, compact: false, timeFormat: timeFormat))"
+    let text =
+      mode == .relative
+      ? elapsed(since: snapshot.observedAt, now: now)
+      : dateText(snapshot.observedAt, compact: false, timeFormat: timeFormat)
+    return "Updated \(text)\(snapshot.isStale(now: now) ? staleSuffix : "")"
   }
 
   /// Floor-rounded age with at most two units, e.g. `5m ago`, `2h 5m ago`, `3d 4h ago`.
@@ -117,8 +123,10 @@ enum QuotaPresentation {
     return parts.joined(separator: " ") + " ago"
   }
 
-  static func observationDetails(_ snapshot: QuotaSnapshot, timeFormat: TimeFormat) -> String {
-    "Updated: \(dateText(snapshot.observedAt, compact: false, timeFormat: timeFormat))\nLast read: \(dateText(snapshot.fetchedAt, compact: false, timeFormat: timeFormat))\nSource: \(snapshot.source.rawValue)"
+  static func observationDetails(
+    _ snapshot: QuotaSnapshot, now: Date, timeFormat: TimeFormat
+  ) -> String {
+    "Updated: \(dateText(snapshot.observedAt, compact: false, timeFormat: timeFormat))\(snapshot.isStale(now: now) ? staleSuffix : "")\nLast read: \(dateText(snapshot.fetchedAt, compact: false, timeFormat: timeFormat))\nSource: \(snapshot.source.rawValue)"
   }
 
   static func resetText(

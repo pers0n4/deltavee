@@ -85,9 +85,8 @@ final class PanelSizingTests: XCTestCase {
     }
   }
 
-  /// Each note fits the panel width for every month, the widest clock times, the 24-hour maximum
-  /// wait, and every display mode and time format. Both share one line unless the resume time is
-  /// on another day; that case falls back to two lines in `AccountStatusLine`.
+  /// The note fits the panel width for every month, the widest clock times, the 24-hour maximum
+  /// wait, and every display mode and time format.
   @MainActor
   func testRateLimitNoteFitsOneLineAtPanelWidth() throws {
     _ = NSApplication.shared
@@ -100,22 +99,13 @@ final class PanelSizingTests: XCTestCase {
       for now in [release.addingTimeInterval(-3600), release.addingTimeInterval(-86399)] {
         for mode in [TimeDisplayMode.absolute, .relative] {
           for format in TimeFormat.allCases {
-            func width(stale: Bool, held: Bool) -> CGFloat {
-              NSHostingView(
-                rootView: AccountStatusLine(
-                  stale: stale, heldUntil: held ? release : nil, now: now, resetTimeMode: mode,
-                  timeFormat: format
-                ).fixedSize()
-              ).fittingSize.width
-            }
-            let label = "month \(month), \(mode)/\(format)"
-            let note = width(stale: false, held: true)
-            XCTAssertLessThanOrEqual(note, available, "Resume note for \(label) needs \(note)pt")
-            let shared = width(stale: true, held: false) + 8 + note
-            if mode == .relative || calendar.isDate(release, inSameDayAs: now) {
-              XCTAssertLessThanOrEqual(
-                shared, available, "Shared line for \(label) needs \(shared)pt")
-            }
+            let note = RateLimitNote(
+              release: release, now: now, resetTimeMode: mode, timeFormat: format)
+            let width = NSHostingView(rootView: note.fixedSize()).fittingSize.width
+            XCTAssertGreaterThan(width, 0)
+            XCTAssertLessThanOrEqual(
+              width, available, "Resume note for month \(month), \(mode)/\(format) needs \(width)pt"
+            )
           }
         }
       }

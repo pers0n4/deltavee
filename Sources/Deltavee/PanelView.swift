@@ -224,7 +224,8 @@ private struct QuotaProgressStyle: ProgressViewStyle {
   }
 }
 
-/// The reset and Updated times under an account's weekly limit.
+/// The reset and Updated times under an account's weekly limit. The Updated time turns orange once
+/// the value is stale; its tooltip and VoiceOver label say so in words.
 struct AccountMetaLine: View {
   /// Horizontal padding of an account row on each side.
   static let rowInset: CGFloat = 16
@@ -252,7 +253,8 @@ struct AccountMetaLine: View {
         QuotaPresentation.compactUpdatedText(
           snapshot, mode: updatedTimeMode, now: now, timeFormat: timeFormat)
       )
-      .help(QuotaPresentation.observationDetails(snapshot, timeFormat: timeFormat))
+      .foregroundStyle(snapshot.isStale(now: now) ? Color.orange : Color.secondary)
+      .help(QuotaPresentation.observationDetails(snapshot, now: now, timeFormat: timeFormat))
       .accessibilityLabel(
         QuotaPresentation.updatedText(
           snapshot, mode: updatedTimeMode, now: now, timeFormat: timeFormat))
@@ -260,58 +262,7 @@ struct AccountMetaLine: View {
   }
 }
 
-/// The line under the meta line: staleness under the reset time and the rate-limit note under
-/// the Updated time, matching the columns above. Absent when neither applies.
-struct AccountStatusLine: View {
-  let stale: Bool
-  let heldUntil: Date?
-  let now: Date
-  let resetTimeMode: TimeDisplayMode
-  let timeFormat: TimeFormat
-  var body: some View {
-    if stale, let heldUntil {
-      // A resume time on another day can be too long to share the line; then the stale note
-      // moves to its own line below, still under the reset time.
-      ViewThatFits(in: .horizontal) {
-        HStack(spacing: 8) {
-          staleNote
-          Spacer(minLength: 0)
-          note(heldUntil)
-        }
-        VStack(spacing: 2) {
-          HStack {
-            Spacer(minLength: 0)
-            note(heldUntil)
-          }
-          HStack {
-            staleNote
-            Spacer(minLength: 0)
-          }
-        }
-      }
-    } else if stale {
-      HStack {
-        staleNote
-        Spacer(minLength: 0)
-      }
-    } else if let heldUntil {
-      HStack {
-        Spacer(minLength: 0)
-        note(heldUntil)
-      }
-    }
-  }
-  private var staleNote: some View {
-    Text("More than 1 hour old").font(.caption2).foregroundStyle(.orange).lineLimit(1)
-      .fixedSize()
-  }
-  private func note(_ release: Date) -> some View {
-    RateLimitNote(release: release, now: now, resetTimeMode: resetTimeMode, timeFormat: timeFormat)
-      .fixedSize()
-  }
-}
-
-/// Right-aligned under the Updated time while an account waits out a rate limit; one line at panel width.
+/// Takes the failure message's place while an account waits out a rate limit; one line at panel width.
 struct RateLimitNote: View {
   let release: Date
   let now: Date
@@ -322,13 +273,13 @@ struct RateLimitNote: View {
       QuotaPresentation.rateLimitText(
         release, mode: resetTimeMode, now: now, timeFormat: timeFormat)
     )
-    .font(.caption2).foregroundStyle(.orange).monospacedDigit().lineLimit(1)
+    .font(.caption).foregroundStyle(.orange).monospacedDigit().lineLimit(1)
     .help(
       QuotaPresentation.rateLimitText(release, mode: .absolute, now: now, timeFormat: timeFormat))
   }
 }
 
-/// Banked resets under the status line, left-aligned with the reset time. Absent when there are none
+/// Banked resets under the meta line, left-aligned with the reset time. Absent when there are none
 /// or when the observation did not report them. Only the expiry part takes the urgency style.
 struct AvailableResetsLine: View {
   let resets: AvailableResets
@@ -431,10 +382,17 @@ private struct AccountRow: View {
           )
           .accessibilityLabel(mode == .used ? "Weekly quota used" : "Weekly quota remaining")
       }
-      // While held, the rate-limit note under the Updated time replaces the failure message.
-      if heldUntil == nil, state.hasFailure || state.lastSuccess == nil {
+      // While held, the rate-limit note replaces the failure message and the command it introduces.
+      if let heldUntil {
+        RateLimitNote(
+          release: heldUntil, now: now, resetTimeMode: resetTimeMode, timeFormat: timeFormat)
+      } else if state.hasFailure || state.lastSuccess == nil {
         Text(state.message).font(.caption).foregroundStyle(state.hasFailure ? .orange : .secondary)
           .fixedSize(horizontal: false, vertical: true)
+        if state.showsCLICommand {
+          Text(account.signInCommand)
+            .font(.system(.caption2, design: .monospaced)).textSelection(.enabled)
+        }
       }
       if let snapshot = state.lastSuccess {
         if snapshot.weeklyUsedPercent == nil { Text("Weekly quota unavailable").font(.caption) }
@@ -444,27 +402,14 @@ private struct AccountRow: View {
             updatedTimeMode: updatedTimeMode, timeFormat: timeFormat
           )
           .lineLimit(1).minimumScaleFactor(0.85)
-          AccountStatusLine(
-            stale: snapshot.isStale(now: now), heldUntil: heldUntil, now: now,
-            resetTimeMode: resetTimeMode, timeFormat: timeFormat)
           if let resets = snapshot.availableResets {
             AvailableResetsLine(
               resets: resets, now: now, resetTimeMode: resetTimeMode, timeFormat: timeFormat)
           }
         }
       }
-      if state.lastSuccess == nil, let heldUntil {
-        RateLimitNote(
-          release: heldUntil, now: now, resetTimeMode: resetTimeMode, timeFormat: timeFormat
-        )
-        .frame(maxWidth: .infinity, alignment: .trailing)
-      }
       if case .identityChanged = state {
         Button("Use New Account (Reset History)", action: accept).disabled(!canAccept)
-      }
-      if state.showsCLICommand {
-        Text(account.signInCommand)
-          .font(.system(.caption2, design: .monospaced)).textSelection(.enabled)
       }
     }
   }

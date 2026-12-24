@@ -167,7 +167,7 @@ enum MenuBarTitle {
     guard !parts.isEmpty else { return "\(heading)\nNo accounts" }
     let accounts = parts.map { part in
       "\(part.provider == .anthropic ? "Claude" : "Codex") · \(part.accountName): \(part.usageText)"
-        + (part.stale ? " (more than 1 hour old)" : "")
+        + (part.stale ? QuotaPresentation.staleSuffix : "")
     }
     return ([heading] + accounts).joined(separator: "\n")
   }

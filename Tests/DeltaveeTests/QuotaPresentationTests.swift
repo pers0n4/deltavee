@@ -67,7 +67,7 @@ final class QuotaPresentationTests: XCTestCase {
       QuotaPresentation.rateLimitText(date, mode: .absolute, now: date, timeFormat: .auto),
       "Rate limited · Resumes \(clock)")
     XCTAssertEqual(
-      QuotaPresentation.observationDetails(snapshot, timeFormat: .auto),
+      QuotaPresentation.observationDetails(snapshot, now: date, timeFormat: .auto),
       "Updated: Nov 12, 2030 at \(clock)\nLast read: Nov 12, 2030 at \(clock)\nSource: claudeStatusline"
     )
   }
@@ -133,7 +133,7 @@ final class QuotaPresentationTests: XCTestCase {
         (TimeFormat.hour12, "11:07 PM", "12:05 AM"), (.hour24, "23:07", "00:05"),
       ] {
         XCTAssertEqual(
-          QuotaPresentation.observationDetails(snapshot, timeFormat: format),
+          QuotaPresentation.observationDetails(snapshot, now: captured, timeFormat: format),
           "Updated: Dec 31, 2030 at \(capturedClock)\nLast read: Jan 1, 2031 at \(readClock)\nSource: \(source.rawValue)"
         )
         XCTAssertEqual(
@@ -288,8 +288,8 @@ final class QuotaPresentationTests: XCTestCase {
       QuotaPresentation.updatedText(first, mode: .absolute, now: now, timeFormat: .hour12)
         .hasPrefix("Updated "))
     XCTAssertNotEqual(
-      QuotaPresentation.observationDetails(first, timeFormat: .hour12),
-      QuotaPresentation.observationDetails(reread, timeFormat: .hour12))
+      QuotaPresentation.observationDetails(first, now: now, timeFormat: .hour12),
+      QuotaPresentation.observationDetails(reread, now: now, timeFormat: .hour12))
     let newer = QuotaSnapshot(
       weeklyUsedPercent: 43, observedAt: now.addingTimeInterval(3600),
       fetchedAt: now.addingTimeInterval(3600), source: .claudeStatusline)
@@ -316,7 +316,7 @@ final class QuotaPresentationTests: XCTestCase {
           "Updated \(expected)", "Age: \(age)")
         XCTAssertEqual(
           QuotaPresentation.updatedText(snapshot, mode: .relative, now: now, timeFormat: format),
-          "Updated \(expected)")
+          "Updated \(expected)\(age > 3600 ? " (more than 1 hour old)" : "")", "Age: \(age)")
       }
     }
     // The tooltip keeps exact capture and read times regardless of the display mode.
@@ -324,7 +324,29 @@ final class QuotaPresentationTests: XCTestCase {
       weeklyUsedPercent: 42, observedAt: now.addingTimeInterval(-7500), fetchedAt: now,
       source: .claudeStatusline)
     XCTAssertTrue(
-      QuotaPresentation.observationDetails(snapshot, timeFormat: .hour24).hasPrefix("Updated: "))
+      QuotaPresentation.observationDetails(snapshot, now: now, timeFormat: .hour24)
+        .hasPrefix("Updated: "))
+  }
+
+  /// The panel shows staleness only by color, so the tooltip and the VoiceOver label must say it.
+  func testStaleObservationIsNamedInTooltipAndAccessibilityLabelOnlyPastOneHour() {
+    let words = "more than 1 hour old"
+    for (age, stale) in [(3600.0, false), (3601, true)] {
+      let snapshot = QuotaSnapshot(
+        weeklyUsedPercent: 42, observedAt: now.addingTimeInterval(-age), fetchedAt: now,
+        source: .claudeStatusline)
+      XCTAssertEqual(now.timeIntervalSince(snapshot.observedAt) > 3600, stale, "Age: \(age)")
+      let details = QuotaPresentation.observationDetails(snapshot, now: now, timeFormat: .hour12)
+      XCTAssertEqual(details.components(separatedBy: "\n")[0].contains(words), stale, "Age: \(age)")
+      for mode in [TimeDisplayMode.absolute, .relative] {
+        XCTAssertEqual(
+          QuotaPresentation.updatedText(snapshot, mode: mode, now: now, timeFormat: .hour12)
+            .contains(words), stale, "Age: \(age), \(mode)")
+        XCTAssertFalse(
+          QuotaPresentation.compactUpdatedText(snapshot, mode: mode, now: now, timeFormat: .hour12)
+            .contains(words))
+      }
+    }
   }
 
   func testAccountAccessibilityNameDoesNotDuplicateProvider() {
@@ -404,7 +426,7 @@ final class QuotaPresentationTests: XCTestCase {
       snapshot, mode: .absolute, now: now.addingTimeInterval(172800), timeFormat: .hour12)
     XCTAssertGreaterThan(later.count, sameDay.count)
     XCTAssertTrue(
-      QuotaPresentation.observationDetails(snapshot, timeFormat: .hour12).contains(
+      QuotaPresentation.observationDetails(snapshot, now: now, timeFormat: .hour12).contains(
         "Last read:"))
   }
 
