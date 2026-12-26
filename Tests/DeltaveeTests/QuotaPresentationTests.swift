@@ -529,7 +529,10 @@ final class QuotaPresentationTests: XCTestCase {
     let mixed = AvailableResets(
       count: 4, listedCount: 4, earliestListedExpiry: weeklyExpiry, weeklyCount: 1,
       weeklyEarliestExpiry: weeklyExpiry, otherEarliestExpiry: otherExpiry)
-    XCTAssertEqual(text(mixed), "4 resets · 1 weekly · Use by Dec 10, 10:00 PM")
+    XCTAssertEqual(text(mixed), "4 resets (1 full weekly) · Use by Dec 10, 10:00 PM")
+    XCTAssertEqual(
+      text(AvailableResets(count: 4, listedCount: 4, weeklyCount: 1)),
+      "4 resets (1 full weekly) held")
     let details = try XCTUnwrap(
       QuotaPresentation.availableResetsDetails(mixed, now: now, timeFormat: .hour12))
     XCTAssertTrue(details.hasPrefix("4 banked resets held."))
@@ -559,7 +562,7 @@ final class QuotaPresentationTests: XCTestCase {
     XCTAssertEqual(text(allWeekly), "2 resets · Use by Dec 10, 10:00 PM")
     let noneWeekly = AvailableResets(
       count: 3, listedCount: 3, earliestListedExpiry: weeklyExpiry, weeklyCount: 0)
-    XCTAssertEqual(text(noneWeekly), "3 resets · 0 weekly · Use by Dec 10, 10:00 PM")
+    XCTAssertEqual(text(noneWeekly), "3 resets (0 full weekly) · Use by Dec 10, 10:00 PM")
     XCTAssertTrue(
       try XCTUnwrap(
         QuotaPresentation.availableResetsDetails(noneWeekly, now: now, timeFormat: .hour12)

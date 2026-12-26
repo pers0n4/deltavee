@@ -184,7 +184,7 @@ enum QuotaPresentation {
 
   /// Panel line for banked resets, e.g. `3 resets · Use by Dec 1, 5:22 AM`. Nil when there are none.
   /// When only some of the resets fully restore the weekly quota, the line says how many do, as in
-  /// `4 resets · 1 weekly · Use by …`. When the response listed fewer resets than it counted, the expiry
+  /// `4 resets (1 full weekly) · Use by …`. When the response listed fewer resets than it counted, the expiry
   /// is the earliest listed one and the line says how many were listed. Once that expiry passes, the
   /// count is only what the last read reported, so the line says so instead of calling the resets held.
   static func availableResetsText(
@@ -192,10 +192,11 @@ enum QuotaPresentation {
   ) -> AvailableResetsLineText? {
     guard resets.count > 0 else { return nil }
     var parts = ["\(resets.count) \(resets.count == 1 ? "reset" : "resets")"]
-    if let weekly = resets.weeklyCount, weekly != resets.count { parts.append("\(weekly) weekly") }
+    if let weekly = resets.weeklyCount, weekly != resets.count {
+      parts[0] += " (\(weekly) full weekly)"
+    }
     guard let expiry = resets.earliestListedExpiry else {
-      return AvailableResetsLineText(
-        summary: parts.count == 1 ? "\(parts[0]) held" : parts.joined(separator: " · "))
+      return AvailableResetsLineText(summary: "\(parts[0]) held")
     }
     guard expiry > now else {
       return AvailableResetsLineText(summary: "Last reported: \(resets.count) · Expiry passed")
