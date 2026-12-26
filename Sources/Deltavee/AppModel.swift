@@ -13,6 +13,9 @@ final class AppModel {
   /// never written to `accounts.json` or `snapshots.json`, so it is empty again after a relaunch
   /// until the first collection.
   private(set) var detectedEmails: [UUID: String] = [:]
+  /// The reset each account can use next, from its last successful read. Kept only in memory.
+  var redeemableResets: [UUID: RedeemableReset] = [:]
+  private(set) var resetUses: [UUID: ResetUse] = [:]
   var refreshingAccountIDs: Set<UUID> = []
   var notice: String?
   var now = Date()
@@ -27,6 +30,7 @@ final class AppModel {
   /// endpoint (see `ClaudeRateLimitStore`), kept across scheduler restarts and app relaunches.
   private(set) var claudeRateLimitRelease: Date?
   @ObservationIgnored private let makeScheduler: (DeltaveeCore.Settings) -> Scheduler
+  @ObservationIgnored private let makeResetRedeemer: (DeltaveeCore.Settings) -> any ResetRedeeming
   @ObservationIgnored private var scheduler: Scheduler?
   @ObservationIgnored private var generation = UUID()
   @ObservationIgnored private var configurationTask: Task<Void, Never>?
@@ -48,6 +52,9 @@ final class AppModel {
           source: settings.claudeSource,
           claudePath: { Executables.resolveClaude(configured: settings.claudePath) }))
     },
+    makeResetRedeemer: @escaping (DeltaveeCore.Settings) -> any ResetRedeeming = { settings in
+      CodexResetRedeemer(executable: { Executables.resolveCodex(configured: settings.codexPath) })
+    },
     clock: any Clock<Duration> = ContinuousClock(), updates: UpdateModel? = nil
   ) {
     self.clock = clock
@@ -56,6 +63,7 @@ final class AppModel {
     self.snapshotStore = snapshotStore
     claudeRateLimitStore = ClaudeRateLimitStore(directory: snapshotStore.directory)
     self.makeScheduler = makeScheduler
+    self.makeResetRedeemer = makeResetRedeemer
     do { document = try accountStore.load() } catch {
       let file = accountStore.directory.appendingPathComponent("accounts.json")
       if FileManager.default.fileExists(atPath: file.path) {
@@ -142,8 +150,13 @@ final class AppModel {
   }
   func refresh(accountID: UUID) {
     guard document.accounts.contains(where: { $0.id == accountID }),
-      !refreshingAccountIDs.contains(accountID), !isRateLimitHeld(accountID)
+      !refreshingAccountIDs.contains(accountID), !isRateLimitHeld(accountID),
+      resetUses[accountID]?.isUsing != true
     else { return }
+    restartFetch(accountID: accountID)
+  }
+  /// Replaces the account's fetch, including one in flight.
+  private func restartFetch(accountID: UUID) {
     refreshingAccountIDs.insert(accountID)
     let current = generation
     let configuration = configurationTask
@@ -152,6 +165,96 @@ final class AppModel {
       guard let self, current == self.generation else { return }
       await self.scheduler?.refresh(accountID: accountID)
     }
+  }
+  /// Whether the account's last read succeeded and named a reset of the stored account to use.
+  func canUseReset(_ id: UUID, now: Date = Date()) -> Bool {
+    guard case .ok = states[id], let reset = redeemableResets[id],
+      let account = document.accounts.first(where: { $0.id == id })
+    else { return false }
+    return account.identityFingerprint == reset.identityFingerprint
+      && reset.expiresAt.map { $0 > now } ?? true
+  }
+  /// Reads the account again, then asks for confirmation. Only one account asks at a time.
+  func beginResetUse(_ id: UUID) {
+    guard resetUses[id] == nil, canUseReset(id) else { return }
+    dismissTransientResetUses()
+    resetUses[id] = .checking
+    // A fetch already in flight answers the check instead.
+    refresh(accountID: id)
+  }
+  func confirmResetUse(_ id: UUID) {
+    guard case .confirming(let attempt) = resetUses[id] else { return }
+    redeem(attempt, for: id, isRetry: false)
+  }
+  func retryResetUse(_ id: UUID) {
+    guard case .unknown(let attempt) = resetUses[id] else { return }
+    redeem(attempt, for: id, isRetry: true)
+  }
+  func dismissResetUse(_ id: UUID) {
+    guard let use = resetUses[id], !use.isUsing else { return }
+    resetUses.removeValue(forKey: id)
+  }
+  /// Returns whether anything was dismissed.
+  @discardableResult
+  func dismissTransientResetUses() -> Bool {
+    let remaining = resetUses.filter { !$0.value.isTransient }
+    guard remaining.count != resetUses.count else { return false }
+    resetUses = remaining
+    return true
+  }
+  /// Runs outside the scheduler, whose refreshes cancel the fetch in flight; a cancelled redemption
+  /// would leave its outcome unknown.
+  private func redeem(_ attempt: ResetAttempt, for id: UUID, isRetry: Bool) {
+    guard let account = document.accounts.first(where: { $0.id == id }) else { return }
+    resetUses[id] = .using(attempt)
+    let redeemer = makeResetRedeemer(document.settings)
+    Task { [weak self] in
+      let result = await redeemer.redeem(attempt, account: account, isRetry: isRetry)
+      self?.finishResetUse(attempt, for: id, result: result, isRetry: isRetry)
+    }
+  }
+  private func finishResetUse(
+    _ attempt: ResetAttempt, for id: UUID, result: ResetUseResult, isRetry: Bool
+  ) {
+    // The account was removed or now points at another directory.
+    guard resetUses[id] == .using(attempt) else { return }
+    resetUses[id] =
+      switch result {
+      case .used: .updating
+      case .nothingToReset: .notUsed("Nothing to reset. Not used.")
+      case .unavailable: .notUsed("Reset no longer available")
+      // A retry that never reached the server says nothing about the first request.
+      case .accountNotConfirmed where isRetry, .notUsed where isRetry: .unknown(attempt)
+      case .accountNotConfirmed: .notUsed("Account not confirmed. Not used.")
+      case .notUsed: .notUsed("Codex request failed. Not used.")
+      case .unknown: .unknown(attempt)
+      }
+    // A fetch in flight may have read the usage from before the reset.
+    restartFetch(accountID: id)
+  }
+  private func updateResetUse(
+    _ id: UUID, after result: Result<CollectedUsage, CollectError>
+  ) {
+    if case .success(let value) = result { redeemableResets[id] = value.redeemableReset }
+    switch resetUses[id] {
+    case .checking:
+      // A failure or an account change shows its own message.
+      guard case .ok = states[id] else {
+        resetUses.removeValue(forKey: id)
+        return
+      }
+      if canUseReset(id), let reset = redeemableResets[id] {
+        resetUses[id] = .confirming(ResetAttempt(reset: reset))
+      } else {
+        resetUses[id] = .notUsed("Reset no longer available")
+      }
+    case .updating: resetUses.removeValue(forKey: id)
+    default: break
+    }
+  }
+  private func clearResetUse(_ id: UUID) {
+    redeemableResets.removeValue(forKey: id)
+    resetUses.removeValue(forKey: id)
   }
   private func receive(
     account: Account, result: Result<CollectedUsage, CollectError>, generation: UUID
@@ -191,6 +294,7 @@ final class AppModel {
       pendingIdentities.removeValue(forKey: account.id)
     }
     states[account.id] = updated
+    updateResetUse(account.id, after: result)
     persist()
     tick()
   }
@@ -222,6 +326,7 @@ final class AppModel {
           states.removeValue(forKey: account.id)
           pendingIdentities.removeValue(forKey: account.id)
           detectedEmails.removeValue(forKey: account.id)
+          clearResetUse(account.id)
           // The Claude wait is shared, so a new directory does not lift it.
           updated.accounts[index].identityFingerprint = nil
         } else {
@@ -233,6 +338,8 @@ final class AppModel {
     states = states.filter { ids.contains($0.key) }
     pendingIdentities = pendingIdentities.filter { ids.contains($0.key) }
     detectedEmails = detectedEmails.filter { ids.contains($0.key) }
+    redeemableResets = redeemableResets.filter { ids.contains($0.key) }
+    resetUses = resetUses.filter { ids.contains($0.key) }
     // Settings apply live; display-only edits must not restart collection on every change.
     let restartCollection = CollectionInputs(updated) != CollectionInputs(document)
     document = updated
@@ -275,6 +382,7 @@ final class AppModel {
     else { return }
     states[id] = StateReducer.acceptIdentity(fingerprint, account: &document.accounts[index])
     pendingIdentities.removeValue(forKey: id)
+    clearResetUse(id)
     persist()
     refresh()
     tick()

@@ -218,9 +218,15 @@ public enum EmailObservation: Equatable, Sendable {
 public struct CollectedUsage: Sendable {
   public var snapshot: QuotaSnapshot
   public var email: EmailObservation
-  public init(_ snapshot: QuotaSnapshot, email: EmailObservation = .unknown) {
+  /// The held reset that expires first among those Deltavee can redeem; nil when there is none.
+  public var redeemableReset: RedeemableReset?
+  public init(
+    _ snapshot: QuotaSnapshot, email: EmailObservation = .unknown,
+    redeemableReset: RedeemableReset? = nil
+  ) {
     self.snapshot = snapshot
     self.email = email
+    self.redeemableReset = redeemableReset
   }
 }
 public protocol Collector: Sendable {

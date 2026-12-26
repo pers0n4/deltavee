@@ -44,7 +44,7 @@ Deltavee는 같은 제공자의 계정 여러 개를 포함해 Claude·Codex 계
 
 - Codex: 계정별로 Codex CLI를 실행해 주간 사용량을 조회합니다. 앱은 `auth.json`을 읽거나 쓰지 않습니다. OpenAI는 로컬 또는 오픈소스 앱의 app-server 인증을 허용하지만, 상업·호스팅 서비스에는 허용하지 않습니다([Codex app-server](https://learn.chatgpt.com/docs/app-server#auth-endpoints)).
 - Claude: CLI의 인증 정보로 비공식 API에 사용량을 요청하고, 조회에 실패하면 상태줄 기록을 읽습니다. 앱은 갱신 토큰을 사용하거나 인증 정보를 저장하지 않습니다. 액세스 토큰이 만료되면 백그라운드에서 Claude Code를 실행할 수 있습니다. [토큰 갱신과 사용량 비용](docs/collection.md#claude-token-expiration-and-cli-refresh)을 참고하세요.
-- 주간 사용량만 수집합니다. 5시간 한도 등 다른 한도는 표시하지 않습니다. banked reset은 어떤 한도를 되돌리는지와 관계없이 개수에 포함하며, 앱이 사용하지는 않습니다.
+- 주간 사용량만 수집합니다. 5시간 한도 등 다른 한도는 표시하지 않습니다. banked reset은 어떤 한도를 되돌리는지와 관계없이 개수에 포함합니다. Codex reset은 패널에서 확인을 거쳐 사용할 수 있고, Claude reset은 앱에서 사용할 수 없습니다.
 - 앱 데이터는 `~/Library/Application Support/dev.pers0n4.deltavee/`에 저장하며 토큰은 저장하지 않습니다.
 
 조회·재시도 방식, 데이터 저장, 계정 위험은 [수집 동작](docs/collection.md), 표시 설정과 업데이트 알림은 [화면 안내](docs/interface.md)를 참고하세요.

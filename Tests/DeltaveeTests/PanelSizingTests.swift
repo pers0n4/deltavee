@@ -73,7 +73,8 @@ final class PanelSizingTests: XCTestCase {
         for mode in [TimeDisplayMode.absolute, .relative] {
           for format in TimeFormat.allCases {
             let line = AvailableResetsLine(
-              resets: resets, now: now, resetTimeMode: mode, timeFormat: format)
+              resets: resets, now: now, resetTimeMode: mode, timeFormat: format,
+              showsChevron: resets == codex)
             let width = NSHostingView(rootView: line.fixedSize()).fittingSize.width
             XCTAssertGreaterThan(width, 0)
             XCTAssertLessThanOrEqual(

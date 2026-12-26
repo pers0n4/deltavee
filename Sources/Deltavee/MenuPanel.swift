@@ -131,7 +131,11 @@ final class MenuPanelController {
     host.frame = background.bounds
     host.autoresizingMask = [.width, .height]
     background.addSubview(host)
-    panel.onCancel = { [weak self] in self?.hide() }
+    panel.onCancel = { [weak self] in
+      guard let self else { return }
+      // Escape cancels a pending reset confirmation before it closes the panel.
+      if !self.model.dismissTransientResetUses() { self.hide() }
+    }
     refreshGeometry()
     rebuildContent()
   }
@@ -191,6 +195,7 @@ final class MenuPanelController {
     guard isPresented else { return }
     isPresented = false
     model.updates.dismissManualFeedback()
+    model.dismissTransientResetUses()
     awaitingPresentation = false
     transitionID = UUID()
     let closing = transitionID

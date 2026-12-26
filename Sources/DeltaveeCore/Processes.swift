@@ -255,6 +255,27 @@ public struct LiveCodexRPCTransport: CodexRPCTransport {
     try await read(executable: executable, configDir: configDir).rateLimits
   }
   public func read(executable: String, configDir: String) async throws -> CodexAppServerReplies {
+    try await CodexAppServerSession.run(
+      executable: executable, configDir: configDir, timeout: 20
+    ) { request in
+      let rateLimits = try request(2, "account/rateLimits/read", nil)
+      // Asked after the quota so a missing or failing `account/read` cannot cost the quota reply,
+      // including when the deadline stops the process while waiting for it. An error reply is
+      // returned as is; only a missing reply leaves the email unknown.
+      let account = try? request(3, "account/read", ["refreshToken": false])
+      return CodexAppServerReplies(rateLimits: rateLimits, account: account)
+    }
+  }
+}
+
+/// One initialized `codex app-server` process, stopped after `body` returns or throws.
+enum CodexAppServerSession {
+  /// Sends one request and returns the raw reply with the same identifier, including an error reply.
+  typealias Request = (_ id: Int, _ method: String, _ params: [String: Any]?) throws -> Data
+  static func run<T: Sendable>(
+    executable: String, configDir: String, timeout: TimeInterval,
+    _ body: @escaping @Sendable (Request) throws -> T
+  ) async throws -> T {
     let owner = ProcessOwner()
     return try await withTaskCancellationHandler {
       try await ProcessIO.blocking {
@@ -274,7 +295,7 @@ public struct LiveCodexRPCTransport: CodexRPCTransport {
           owner.process.standardError = FileHandle.nullDevice
         }
         let deadline = DispatchWorkItem { owner.stop() }
-        DispatchQueue.global().asyncAfter(deadline: .now() + 20, execute: deadline)
+        DispatchQueue.global().asyncAfter(deadline: .now() + timeout, execute: deadline)
         defer { withExtendedLifetime(stderr) {} }
         defer {
           try? input.fileHandleForWriting.close()
@@ -330,20 +351,12 @@ public struct LiveCodexRPCTransport: CodexRPCTransport {
           throw CollectError(.process)
         }
         try send(["method": "initialized"])
-        try send(["id": 2, "method": "account/rateLimits/read"])
-        let rateLimits = try response(id: 2)
-        // Asked after the quota so a missing or failing `account/read` cannot cost the quota reply,
-        // including when the deadline stops the process while waiting for it. An error reply is
-        // returned as is; only a missing reply leaves the email unknown.
-        var account: Data?
-        if (try? send(["id": 3, "method": "account/read", "params": ["refreshToken": false]]))
-          != nil
-        {
-          account = try? response(id: 3)
+        return try body { id, method, params in
+          var message: [String: Any] = ["id": id, "method": method]
+          if let params { message["params"] = params }
+          try send(message)
+          return try response(id: id)
         }
-        try? input.fileHandleForWriting.close()
-        owner.shutdown(grace: 3)
-        return CodexAppServerReplies(rateLimits: rateLimits, account: account)
       }
     } onCancel: {
       owner.stop()

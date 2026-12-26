@@ -91,6 +91,13 @@ struct PanelView: View {
               canAccept: model.pendingIdentities[account.id] != nil,
               refreshing: model.refreshingAccountIDs.contains(account.id),
               heldUntil: model.rateLimitRelease(for: account.id, now: model.now),
+              canUseReset: model.canUseReset(account.id, now: model.now),
+              resetUse: model.resetUses[account.id],
+              resetActions: ResetUseActions(
+                begin: { model.beginResetUse(account.id) },
+                confirm: { model.confirmResetUse(account.id) },
+                retry: { model.retryResetUse(account.id) },
+                dismiss: { model.dismissResetUse(account.id) }),
               accept: { model.acceptIdentity(account.id) },
               refresh: { model.refresh(accountID: account.id) }
             ).padding(AccountMetaLine.rowInset)
@@ -165,6 +172,7 @@ struct PanelView: View {
   }
   /// Starts the screen at the current panel height so the window resizes from where it is.
   private func open(_ page: SettingsPage, adding provider: Provider? = nil) {
+    model.dismissTransientResetUses()
     settingsHeight = panelHeight
     addingProvider = provider
     self.page = page
@@ -286,14 +294,17 @@ struct AvailableResetsLine: View {
   let now: Date
   let resetTimeMode: TimeDisplayMode
   let timeFormat: TimeFormat
+  /// Marks the line as the button that starts using a reset.
+  var showsChevron = false
   var body: some View {
     if let line = QuotaPresentation.availableResetsText(
       resets, mode: resetTimeMode, now: now, timeFormat: timeFormat),
       let details = QuotaPresentation.availableResetsDetails(
         resets, now: now, timeFormat: timeFormat)
     {
-      HStack {
+      HStack(spacing: 4) {
         label(line).lineLimit(1).help(details).accessibilityLabel(details)
+        if showsChevron { Image(systemName: "chevron.right").accessibilityHidden(true) }
         Spacer(minLength: 0)
       }.font(.caption2).foregroundStyle(.secondary).monospacedDigit()
     }
@@ -307,6 +318,66 @@ struct AvailableResetsLine: View {
       case .imminent: Text(expiry).foregroundStyle(Color.orange)
       }
     return Text("\(line.summary) · \(styled)")
+  }
+}
+
+struct ResetUseActions {
+  let begin: () -> Void
+  let confirm: () -> Void
+  let retry: () -> Void
+  let dismiss: () -> Void
+}
+
+/// Replaces the banked-reset line while a reset is being used. It keeps that line's height so the
+/// panel does not move under the pointer between the steps.
+struct ResetUseLine: View {
+  static let height: CGFloat = 22
+  let use: ResetUse
+  let actions: ResetUseActions
+  var body: some View {
+    HStack(spacing: 6) {
+      switch use {
+      case .checking, .using, .updating:
+        Text(use.message).foregroundStyle(.secondary)
+        Spacer(minLength: 0)
+      case .confirming:
+        Text(use.message)
+        Spacer(minLength: 0)
+        // Return cancels: a used reset cannot be restored.
+        Button("Cancel", action: actions.dismiss).keyboardShortcut(.defaultAction)
+        Button("Use", action: actions.confirm)
+          .help("Uses the listed reset that expires first.")
+          .accessibilityLabel("Use 1 reset")
+      case .unknown:
+        Label(use.message, systemImage: "exclamationmark.triangle").labelStyle(.titleAndIcon)
+          .foregroundStyle(.orange)
+        Spacer(minLength: 0)
+        Button("Close", action: actions.dismiss)
+        Button("Try Again", action: actions.retry)
+          .help("Repeats the same request. It won't use another reset.")
+      case .notUsed:
+        Text(use.message)
+        Spacer(minLength: 0)
+        Button("Close", action: actions.dismiss)
+      }
+    }.font(.caption2).lineLimit(1).controlSize(.mini).frame(height: Self.height)
+  }
+}
+
+/// Makes the whole banked-reset line clickable, with the hover fill of the panel's other actions.
+private struct ResetLineButtonStyle: ButtonStyle {
+  private static let outset: CGFloat = 4
+  @State private var hovered = false
+  func makeBody(configuration: Configuration) -> some View {
+    configuration.label
+      .padding(.horizontal, Self.outset).frame(height: ResetUseLine.height)
+      .background(
+        hovered || configuration.isPressed ? Color.primary.opacity(0.09) : .clear,
+        in: RoundedRectangle(cornerRadius: 5)
+      )
+      .contentShape(Rectangle())
+      .padding(.horizontal, -Self.outset)
+      .onHover { hovered = $0 }
   }
 }
 
@@ -324,6 +395,9 @@ private struct AccountRow: View {
   let refreshing: Bool
   /// Rate-limit release time; manual refresh stays disabled until then.
   let heldUntil: Date?
+  let canUseReset: Bool
+  let resetUse: ResetUse?
+  let resetActions: ResetUseActions
   let accept: () -> Void
   let refresh: () -> Void
   var body: some View {
@@ -355,7 +429,8 @@ private struct AccountRow: View {
               Image(systemName: "arrow.clockwise")
             }
           }.frame(width: 24, height: 24).contentShape(Rectangle())
-        }.buttonStyle(.borderless).disabled(refreshing || heldUntil != nil)
+        }.buttonStyle(.borderless)
+          .disabled(refreshing || heldUntil != nil || resetUse?.isUsing == true)
           .help(
             heldUntil.map {
               QuotaPresentation.rateLimitText(
@@ -402,10 +477,22 @@ private struct AccountRow: View {
             updatedTimeMode: updatedTimeMode, timeFormat: timeFormat
           )
           .lineLimit(1).minimumScaleFactor(0.85)
-          if let resets = snapshot.availableResets {
-            AvailableResetsLine(
-              resets: resets, now: now, resetTimeMode: resetTimeMode, timeFormat: timeFormat)
+          if let resetUse {
+            ResetUseLine(use: resetUse, actions: resetActions)
+          } else if let resets = snapshot.availableResets {
+            let line = AvailableResetsLine(
+              resets: resets, now: now, resetTimeMode: resetTimeMode, timeFormat: timeFormat,
+              showsChevron: canUseReset)
+            if canUseReset, resets.count > 0 {
+              Button(action: resetActions.begin) { line }.buttonStyle(ResetLineButtonStyle())
+                .accessibilityHint("Asks for confirmation before using one reset")
+            } else {
+              line
+            }
           }
+        }
+        .onChange(of: resetUse) { _, use in
+          if let use { AccessibilityNotification.Announcement(use.message).post() }
         }
       }
       if case .identityChanged = state {

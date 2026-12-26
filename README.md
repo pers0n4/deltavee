@@ -44,7 +44,7 @@ It tracks several Claude and Codex accounts side by side, including more than on
 
 - Codex: Runs the Codex CLI for each account to fetch weekly limits. The app does not read or write `auth.json`. OpenAI permits app-server authentication for local or open-source apps, but not for commercial or hosted services ([Codex app-server](https://learn.chatgpt.com/docs/app-server#auth-endpoints)).
 - Claude: Fetches usage through an unofficial API with the CLI's credentials, falling back to statusline records on failure. The app does not use refresh tokens or store credentials. When the access token expires, it can run Claude Code in the background; see [token refresh and usage costs](docs/collection.md#claude-token-expiration-and-cli-refresh).
-- Collects weekly usage only. Five-hour and other limits are not shown. Banked resets are counted whatever limit they restore, but never redeemed.
+- Collects weekly usage only. Five-hour and other limits are not shown. Banked resets are counted whatever limit they restore. Codex resets can be used from the panel after a confirmation; Claude resets cannot.
 - App data is stored in `~/Library/Application Support/dev.pers0n4.deltavee/`. Tokens are not stored.
 
 See [collection details](docs/collection.md) for refresh behavior, data storage, and account risks, and [interface guidance](docs/interface.md) for display settings and update notices.

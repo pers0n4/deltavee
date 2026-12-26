@@ -471,6 +471,97 @@ final class MenuPanelTests: XCTestCase {
     XCTAssertFalse(controller.panel.isVisible)
   }
 
+  /// The whole reset line asks for confirmation, Return and Escape cancel it, and only `Use` redeems.
+  @MainActor
+  func testResetLineConfirmsInPlaceAndOnlyUseRedeems() async throws {
+    let collector = ResetCollector()
+    let redeemer = GatedRedeemer()
+    let scheduler = Scheduler(codex: collector, claude: collector)
+    let fixture = Fixture { directory in
+      AppModel(
+        accountStore: AccountStore(directory: directory),
+        snapshotStore: SnapshotStore(directory: directory), makeScheduler: { _ in scheduler },
+        makeResetRedeemer: { _ in redeemer })
+    }
+    defer { fixture.shutdown() }
+    let model = fixture.model
+    let panel = fixture.controller.panel
+    let account = Account(name: "", provider: .openai, configDir: "/fake/codex")
+    model.save(AccountDocument(accounts: [account]))
+    try await eventually { model.canUseReset(account.id) }
+    fixture.controller.show()
+    try await settle(panel)
+    let height = panel.frame.height
+    let scroll = try XCTUnwrap(scrollView(in: XCTUnwrap(panel.contentView)))
+    let row = scroll.convert(scroll.bounds, to: nil)
+    // The line is the last one in the only account row, above the row's bottom inset.
+    let end = NSPoint(
+      x: row.maxX - AccountMetaLine.rowInset - 8,
+      y: row.minY + AccountMetaLine.rowInset + ResetUseLine.height / 2)
+    func confirm() async throws {
+      try click(end, in: panel)
+      try await eventually {
+        if case .confirming = model.resetUses[account.id] { return true }
+        return false
+      }
+      try await settle(panel)
+      XCTAssertEqual(panel.frame.height, height, accuracy: 0.5, "The steps keep the panel's height")
+    }
+
+    try await confirm()
+    XCTAssertTrue(
+      panel.performKeyEquivalent(with: try keyEvent(in: panel, characters: "\r", keyCode: 36)))
+    XCTAssertNil(model.resetUses[account.id])
+    try await settle(panel)
+
+    try await confirm()
+    XCTAssertTrue(panel.tryToPerform(#selector(NSResponder.cancelOperation(_:)), with: nil))
+    XCTAssertNil(model.resetUses[account.id])
+    XCTAssertTrue(fixture.controller.isPresented, "The first Escape only cancels the confirmation")
+    try await settle(panel)
+
+    try await confirm()
+    var calls = await redeemer.calls.count
+    XCTAssertEqual(calls, 0)
+    try click(end, in: panel)
+    try await eventually { model.resetUses[account.id]?.isUsing == true }
+    for _ in 0..<200 where calls == 0 {
+      try await Task.sleep(for: .milliseconds(10))
+      calls = await redeemer.calls.count
+    }
+    XCTAssertEqual(calls, 1)
+    await redeemer.answer(.used)
+    try await eventually { model.resetUses[account.id] == nil }
+    await scheduler.stop()
+  }
+
+  @MainActor
+  private func click(_ point: NSPoint, in window: NSWindow) throws {
+    for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+      window.sendEvent(
+        try XCTUnwrap(
+          NSEvent.mouseEvent(
+            with: type, location: point, modifierFlags: [],
+            timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+            context: nil, eventNumber: 0, clickCount: 1, pressure: type == .leftMouseDown ? 1 : 0)))
+    }
+  }
+
+  @MainActor
+  private func scrollView(in view: NSView) -> NSScrollView? {
+    if let scroll = view as? NSScrollView { return scroll }
+    return view.subviews.lazy.compactMap { self.scrollView(in: $0) }.first
+  }
+
+  @MainActor
+  private func eventually(_ condition: () -> Bool) async throws {
+    for _ in 0..<300 {
+      if condition() { return }
+      try await Task.sleep(for: .milliseconds(10))
+    }
+    XCTFail("Timed out waiting for the reset step")
+  }
+
   @MainActor
   private func keyEvent(
     in window: NSWindow, characters: String, keyCode: UInt16,
@@ -499,12 +590,18 @@ final class MenuPanelTests: XCTestCase {
     let anchor = TestPanelAnchor()
     let controller: MenuPanelController
 
-    init() {
+    convenience init() {
+      self.init { directory in
+        AppModel(
+          accountStore: AccountStore(directory: directory),
+          snapshotStore: SnapshotStore(directory: directory))
+      }
+    }
+
+    init(makeModel: (URL) -> AppModel) {
       _ = NSApplication.shared
       directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-      model = AppModel(
-        accountStore: AccountStore(directory: directory),
-        snapshotStore: SnapshotStore(directory: directory))
+      model = makeModel(directory)
       let button = anchor.button
       controller = MenuPanelController(
         model: model, button: { button }, reduceMotion: { true }, monitorsSystemEvents: false,
