@@ -4,7 +4,7 @@
 
 <h1 align="center">Deltavee</h1>
 
-<p align="center">Weekly Claude and Codex subscription usage, per account, in your macOS menu bar.</p>
+<p align="center">Weekly Claude, Codex, and Antigravity subscription usage, per account, in your macOS menu bar.</p>
 
 <p align="center">
   <img src="https://img.shields.io/badge/macOS%2026%2B-000000?style=flat-square&logo=apple&logoColor=white" alt="macOS 26+">
@@ -17,7 +17,7 @@
 
 Deltavee (`/ˈdɛltəviː/`) is named after delta-v (Δv), the change in velocity a spacecraft has left to spend. Here, it is the quota your agents have left to spend.
 
-It tracks several Claude and Codex accounts side by side, including more than one account of the same provider. For each account, it uses the CLI's existing login state, so the app has no sign-in of its own.
+It tracks several Claude and Codex accounts side by side, including more than one account of the same provider, plus the one Antigravity account signed in on your Mac. For each account, it uses the CLI's existing login state, so the app has no sign-in of its own.
 
 <p align="center">
   <img src=".github/images/menubar-light.png" alt="Deltavee menu bar item in light mode showing remaining weekly quota for three accounts: 62%, 26%, and 9%, next to system menu bar items and the clock" width="372">
@@ -44,6 +44,7 @@ It tracks several Claude and Codex accounts side by side, including more than on
 
 - Codex: Runs the Codex CLI for each account to fetch weekly limits. The app does not read or write `auth.json`. OpenAI permits app-server authentication for local or open-source apps, but not for commercial or hosted services ([Codex app-server](https://learn.chatgpt.com/docs/app-server#auth-endpoints)).
 - Claude: Fetches usage through an unofficial API with the CLI's credentials, falling back to statusline records on failure. The app does not use refresh tokens or store credentials. When the access token expires, it can run Claude Code in the background; see [token refresh and usage costs](docs/collection.md#claude-token-expiration-and-cli-refresh).
+- Antigravity: Runs the official Antigravity CLI (`agy`) to read the Gemini weekly quota, without reading its tokens or calling a model. Limits for Claude and GPT models in Antigravity are not shown. See [Antigravity collection](docs/collection.md#antigravity-collection).
 - Collects weekly usage only. Five-hour and other limits are not shown. Banked resets are counted whatever limit they restore. Codex resets can be used from the panel after a confirmation; Claude resets cannot.
 - App data is stored in `~/Library/Application Support/dev.pers0n4.deltavee/`. Tokens are not stored.
 
@@ -60,7 +61,7 @@ See [collection details](docs/collection.md) for refresh behavior, data storage,
 
 - macOS 26 or later
 - Xcode 26 or later, to build from source
-- [Claude Code CLI](docs/collection.md#set-up-claude-code-cli-for-desktop-users) or [Codex CLI](docs/collection.md#install-codex-cli-without-nodejs) installed
+- [Claude Code CLI](docs/collection.md#set-up-claude-code-cli-for-desktop-users), [Codex CLI](docs/collection.md#install-codex-cli-without-nodejs), or [Antigravity CLI](docs/collection.md#antigravity-collection) 1.5.28 or later installed
 - [mise](https://mise.jdx.dev/) (optional, for mise installation or source build tasks)
 
 ### Install
@@ -121,7 +122,7 @@ open ~/Applications/Deltavee.app
 
 Before adding accounts, read [How It Collects Usage](#how-it-collects-usage), including the account-risk warning.
 
-1. Use a separate CLI config directory for each account. If you are already signed in, reuse that directory. For a new sign-in, run only the example that matches your provider and account.
+1. For Claude and Codex, use a separate CLI config directory for each account. If you are already signed in, reuse that directory. For a new sign-in, run only the example that matches your provider and account.
 
    **Claude Code**
 
@@ -139,9 +140,16 @@ Before adding accounts, read [How It Collects Usage](#how-it-collects-usage), in
 
    For additional accounts, use the same absolute path, without a trailing slash, in the CLI environment variable and the account settings in Deltavee.
 
-2. Open `Accounts…` at the bottom of the panel and choose a provider from `Add Account`. Enter the config directory in the new account card; you can leave the label blank. The default directories are `~/.claude` and `~/.codex`.
+   **Antigravity**
 
-For either provider, leave `CLI path (optional)` empty for [automatic discovery](docs/collection.md#cli-discovery-and-configuration).
+   ```bash
+   agy login    # the CLI keeps one Google account per Mac
+   agy usage    # confirm that the CLI can report your quota
+   ```
+
+2. Open `Accounts…` at the bottom of the panel and choose a provider from `Add Account`. For Claude or Codex, enter the config directory in the new account card; the default directories are `~/.claude` and `~/.codex`. Antigravity needs no directory and can be added once. You can leave the label blank.
+
+For any provider, leave `CLI path (optional)` empty for [automatic discovery](docs/collection.md#cli-discovery-and-configuration).
 
 ### Optional Settings
 

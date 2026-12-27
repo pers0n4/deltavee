@@ -22,11 +22,16 @@ enum MenuBarTitle {
   }()
 
   // Claude's Spark is from Anthropic's press kit; Codex's Blossom is the view container
-  // icon of OpenAI's VS Code extension. Each SVG records its source. Both use a white
-  // fill and no background.
+  // icon of OpenAI's VS Code extension; Antigravity's symbol is from Google's press kit. Each SVG
+  // records its source. All use a white fill and no background.
   private static let icons: [Provider: NSImage] = Dictionary(
     uniqueKeysWithValues: Provider.allCases.map { provider in
-      let name = provider == .anthropic ? "claude" : "codex"
+      let name =
+        switch provider {
+        case .anthropic: "claude"
+        case .openai: "codex"
+        case .google: "antigravity"
+        }
       guard
         let url = resources.url(
           forResource: name, withExtension: "svg", subdirectory: "Resources"),
@@ -166,7 +171,7 @@ enum MenuBarTitle {
     let heading = "Deltavee weekly quota (\(mode == .used ? "used" : "remaining"))"
     guard !parts.isEmpty else { return "\(heading)\nNo accounts" }
     let accounts = parts.map { part in
-      "\(part.provider == .anthropic ? "Claude" : "Codex") · \(part.accountName): \(part.usageText)"
+      "\(part.provider.displayName) · \(part.accountName): \(part.usageText)"
         + (part.stale ? QuotaPresentation.staleSuffix : "")
     }
     return ([heading] + accounts).joined(separator: "\n")

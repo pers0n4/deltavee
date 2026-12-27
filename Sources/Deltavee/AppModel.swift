@@ -50,7 +50,10 @@ final class AppModel {
         }),
         claude: ClaudeUsageCollector(
           source: settings.claudeSource,
-          claudePath: { Executables.resolveClaude(configured: settings.claudePath) }))
+          claudePath: { Executables.resolveClaude(configured: settings.claudePath) }),
+        antigravity: AntigravityUsageCollector(executable: {
+          Executables.resolveAntigravity(configured: settings.antigravityPath)
+        }))
     },
     makeResetRedeemer: @escaping (DeltaveeCore.Settings) -> any ResetRedeeming = { settings in
       CodexResetRedeemer(executable: { Executables.resolveCodex(configured: settings.codexPath) })
@@ -358,6 +361,7 @@ final class AppModel {
     let claudeSource: ClaudeSource
     let claudePath: String
     let codexPath: String
+    let antigravityPath: String
     let interval: Double
     init(_ document: AccountDocument) {
       sources = document.accounts
@@ -366,6 +370,7 @@ final class AppModel {
       claudeSource = document.settings.claudeSource
       claudePath = document.settings.claudePath
       codexPath = document.settings.codexPath
+      antigravityPath = document.settings.antigravityPath
       interval = document.settings.validInterval
     }
   }

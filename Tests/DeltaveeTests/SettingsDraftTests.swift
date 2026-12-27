@@ -244,6 +244,18 @@ final class SettingsDraftTests: XCTestCase {
     XCTAssertNotEqual(draft.document, original)
   }
 
+  func testOnlyOneAntigravityAccountCanBeAdded() {
+    var draft = SettingsDraft(AccountDocument())
+    XCTAssertEqual(draft.addableProviders, [.anthropic, .openai, .google])
+    draft.add(.google)
+    draft.add(.google)
+    XCTAssertEqual(draft.document.accounts.map(\.provider), [.google])
+    XCTAssertFalse(draft.hasMissingDirectory)
+    XCTAssertEqual(draft.addableProviders, [.anthropic, .openai])
+    draft.remove(draft.document.accounts[0].id)
+    XCTAssertEqual(draft.addableProviders, [.anthropic, .openai, .google])
+  }
+
   func testValidationRequiresOnlyConfigurationDirectory() {
     var draft = SettingsDraft(AccountDocument())
     XCTAssertFalse(draft.hasMissingDirectory)

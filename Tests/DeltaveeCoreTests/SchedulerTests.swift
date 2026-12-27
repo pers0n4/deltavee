@@ -151,6 +151,11 @@ private actor GatedRateLimitCollector: Collector {
   }
 }
 
+private actor UsageRecorder {
+  private(set) var values: [Provider: Double] = [:]
+  func record(_ provider: Provider, _ used: Double?) { values[provider] = used }
+}
+
 final class SchedulerTests: CoreTestCase {
   private func eventually(_ predicate: () async -> Bool) async -> Bool {
     for _ in 0..<200 {
@@ -362,6 +367,27 @@ final class SchedulerTests: CoreTestCase {
     XCTAssertTrue(resumed, "The request goes out at the extended release time")
     fetches = await waitingCollector.count
     XCTAssertEqual(fetches, 1)
+    await scheduler.stop()
+  }
+  func testEachProviderUsesItsOwnCollector() async {
+    let accounts = Provider.allCases.map {
+      Account(name: "", provider: $0, configDir: "/tmp/fake-deltavee-\($0.rawValue)")
+    }
+    let used: [Provider: Double] = [.anthropic: 10, .openai: 20, .google: 30]
+    func collector(_ provider: Provider) -> CountingCollector {
+      CountingCollector(.success(CollectedUsage(snapshot(used: used[provider]))))
+    }
+    let received = UsageRecorder()
+    let scheduler = Scheduler(
+      codex: collector(.openai), claude: collector(.anthropic), antigravity: collector(.google),
+      clock: FixedClock(date: now))
+    await scheduler.start(accounts: accounts, interval: 600) { account, result in
+      await received.record(account.provider, try? result.get().snapshot.weeklyUsedPercent)
+    }
+    let finished = await eventually { await received.values.count == Provider.allCases.count }
+    XCTAssertTrue(finished)
+    let values = await received.values
+    XCTAssertEqual(values, used)
     await scheduler.stop()
   }
   func testClaudeRateLimitHoldsEveryClaudeAccountButNotCodex() async {

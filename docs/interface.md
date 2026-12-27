@@ -27,18 +27,19 @@ See the [Deltavee README](../README.md) for installation and [Collection Behavio
 
 ### Logo Sources and Trademarks
 
-The logos identify account providers. Deltavee is not an official Anthropic or OpenAI app and does not imply affiliation, sponsorship, or endorsement by either company.
+The logos identify account providers. Deltavee is not an official Anthropic, OpenAI, or Google app and does not imply affiliation, sponsorship, or endorsement by any of these companies.
 
 - Claude Spark comes from `Claude Spark - Clay.svg` in the [official Anthropic press kit](https://www.anthropic.com/press-kit). Deltavee uses a monochrome adaptation, changing its fill while preserving its shape and proportions. **Separate permission for this monochrome Spark adaptation is unconfirmed.**
 - OpenAI Blossom comes from the white Blossom asset in the official OpenAI VS Code extension, `openai.chatgpt`.
-- Claude, Claude Spark, and related trademarks belong to Anthropic; OpenAI, Blossom, and related trademarks belong to OpenAI. The project code license does not grant or sublicense permission to use these logos or trademarks.
+- The Antigravity symbol is the one-color reverse version from the [official Google Antigravity press kit](https://antigravity.google/press/). The shape is unchanged and only the empty margin around it is cropped; its color follows the menu bar and panel appearance. **Separate permission for this use is unconfirmed.**
+- Claude, Claude Spark, and related trademarks belong to Anthropic; OpenAI, Blossom, and related trademarks belong to OpenAI; Google Antigravity and related trademarks belong to Google. The project code license does not grant or sublicense permission to use these logos or trademarks.
 - [Anthropic Trademark Guidelines](https://assets.claude.com/f7874b435aabdaee5f836e888b4439b9b56a934b.pdf) limit use to pre-approved materials, require supplied images without color or proportion changes, and prohibit misleading affiliation or endorsement. [Claude Code's name and logo guidance](https://code.claude.com/docs/en/legal-and-compliance#can-customers-offer-claude-code-in-their-products) also requires written permission for separate use of the name or logo; whether that permission was obtained is unconfirmed.
 - [OpenAI Design Guidelines and Usage terms](https://openai.com/brand/) require use directly related to its services, preservation of supplied originals, acknowledgment of OpenAI's ownership, and no greater prominence than one's own brand or misleading affiliation or sponsorship. Permission is non-exclusive, non-transferable, and revocable.
 
 ## Account Display
 
-- Each account shows `Claude` or `Codex`, with an optional secondary label. Without a label, the sign-in email reported by the account's CLI appears there instead, if one is available; see [Local Data and Privacy](collection.md#local-data-and-privacy). Long labels are shortened at the end; long emails are shortened in the middle so the start and the domain stay visible. Tooltips and accessibility descriptions retain the full text.
-- `Weekly quota` shows used or remaining percentage. Colors always reflect consumption: teal below 70% used, orange from 70% to below 90%, and red at 90% or more. In remaining mode these are more than 30%, more than 10% through 30%, and 10% or less remaining. Missing or invalid usage has no graph or dot. Other usage windows are not shown; see [Usage Interpretation](collection.md#usage-interpretation).
+- Each account shows `Claude`, `Codex`, or `Antigravity`, with an optional secondary label. Without a label, the sign-in email reported by the account's CLI appears there instead, if one is available; see [Local Data and Privacy](collection.md#local-data-and-privacy). Long labels are shortened at the end; long emails are shortened in the middle so the start and the domain stay visible. Tooltips and accessibility descriptions retain the full text.
+- `Weekly quota` shows used or remaining percentage. Antigravity accounts show `Gemini weekly quota` instead, because other models in Antigravity have a separate quota. Colors always reflect consumption: teal below 70% used, orange from 70% to below 90%, and red at 90% or more. In remaining mode these are more than 30%, more than 10% through 30%, and 10% or less remaining. Missing or invalid usage has no graph or dot. Other usage windows are not shown; see [Usage Interpretation](collection.md#usage-interpretation).
 - `Resets` shows the quota reset time; `Updated` shows the original observation time, not the time a file was reread. Tooltips include full dates, the source, and the last successful read time.
 - `Time Ago` shows elapsed observation time in minutes or larger units; observations less than 1 minute old show `just now`. `Countdown` rounds reset time up to minutes. After a reset time passes, `Reset time passed` appears rather than assuming usage is zero.
 - Accounts that hold [banked resets](collection.md#usage-interpretation) show a line such as `3 resets · Use by Dec 1, 5:22 AM`, following the `Reset time` setting (`Expires in …` with `Countdown`). The count is what the account holds, not what it can redeem right now. The date is the earliest expiry among the listed resets.
@@ -63,16 +64,16 @@ The logos identify account providers. Deltavee is not an official Anthropic or O
 
 ### Accounts Screen
 
-- Choose `Claude` or `Codex` from `Add Account` to open the new account's settings. The app fills in the provider's default configuration directory. If the CLI account uses a different directory, replace the default with that path. The provider cannot be changed afterward; add another account to use another provider.
+- Choose `Claude`, `Codex`, or `Antigravity` from `Add Account` to open the new account's settings. `Antigravity` has no directory setting and is listed only until you add it, because its CLI keeps one login per Mac. For the others, the app fills in the provider's default configuration directory. If the CLI account uses a different directory, replace the default with that path. The provider cannot be changed afterward; add another account to use another provider.
 - Expand an account card to edit it; `⌘⌥E` expands or collapses all cards. The header switch controls menu bar visibility without expanding the card.
 - Drag the left-hand handle to reorder accounts; the order applies when you release it. VoiceOver actions can move accounts up or down, and reordering respects Reduce Motion.
 - `Label (optional)` adds a secondary label. Blank labels or labels matching the provider do not add another display line; the detected sign-in email is shown instead when available, and the empty field then reads `Blank uses the sign-in email`.
-- A configuration directory is required. Clearing it shows a warning and keeps the last applied directory; a new account without a directory is not applied.
+- A configuration directory is required for Claude and Codex. Clearing it shows a warning and keeps the last applied directory; a new account without a directory is not applied.
 - `Remove Account…` requires an inline `Remove this account?` confirmation with `Cancel` and `Remove`.
 
 ### Settings Screen
 
-`General` contains appearance, usage, time, and startup controls; `Data collection` contains refresh, Claude, and Codex controls. Accounts are managed separately on the `Accounts` screen.
+`General` contains appearance, usage, time, and startup controls; `Data collection` contains refresh, Claude, Codex, and Antigravity controls. Accounts are managed separately on the `Accounts` screen.
 
 | Control | Behavior |
 | --- | --- |
@@ -85,6 +86,6 @@ The logos identify account providers. Deltavee is not an official Anthropic or O
 | `Launch at login` | Applies immediately. If macOS approval is needed, a warning links to Login Items. A failed change restores the actual state and shows guidance. |
 | `Interval` | Refresh every 3, 5, 10 (default), 15, or 30 minutes. |
 | Claude `Source` | `OAuth + Statusline` or `Statusline Only`; see [Claude Source Modes](collection.md#claude-source-modes) for fallback behavior, costs, and restrictions. |
-| Claude / Codex `CLI path (optional)` | Override the executable for that provider; leave empty for automatic discovery. See [CLI Discovery and Configuration](collection.md#cli-discovery-and-configuration). |
+| Claude / Codex / Antigravity `CLI path (optional)` | Override the executable for that provider; leave empty for automatic discovery. See [CLI Discovery and Configuration](collection.md#cli-discovery-and-configuration). |
 
-The Claude and Codex cards have expandable `Terms and details` explaining collection and policy caveats. Credentials and account tokens are not displayed or editable here. Read [Provider Terms and Account Risk](collection.md#provider-terms-and-account-risk) before choosing a collection mode.
+The Claude, Codex, and Antigravity cards have expandable `Terms and details` explaining collection and policy caveats. Credentials and account tokens are not displayed or editable here. Read [Provider Terms and Account Risk](collection.md#provider-terms-and-account-risk) before choosing a collection mode.

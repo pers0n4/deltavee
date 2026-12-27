@@ -2,8 +2,25 @@ import CryptoKit
 import Foundation
 
 public enum Provider: String, Codable, Sendable, CaseIterable {
-  case anthropic, openai
-  public var displayName: String { self == .anthropic ? "Claude" : "Codex" }
+  case anthropic, openai, google
+  public var displayName: String {
+    switch self {
+    case .anthropic: "Claude"
+    case .openai: "Codex"
+    case .google: "Antigravity"
+    }
+  }
+  public var defaultConfigDir: String {
+    switch self {
+    case .anthropic: "~/.claude"
+    case .openai: "~/.codex"
+    case .google: "~/.gemini/antigravity-cli"
+    }
+  }
+  /// Whether the CLI can keep separate logins in separate directories. The Antigravity CLI keeps one
+  /// login per Mac and documents no way to choose another
+  /// (https://github.com/google-antigravity/antigravity-cli/issues/155, checked 2026-12-27).
+  public var supportsConfigDirectories: Bool { self != .google }
 }
 
 public struct Account: Codable, Sendable, Identifiable, Equatable {
@@ -42,12 +59,15 @@ public struct Account: Codable, Sendable, Identifiable, Equatable {
   public var signInCommand: String {
     let directory = expandedDirectory
     let quoted = "'" + directory.replacingOccurrences(of: "'", with: "'\\''") + "'"
-    if provider == .anthropic {
+    switch provider {
+    case .anthropic:
       return directory == Paths.absolute("~/.claude")
         ? "claude (run without CLAUDE_CONFIG_DIR)" : "CLAUDE_CONFIG_DIR=\(quoted) claude"
+    case .openai:
+      return directory == Paths.absolute("~/.codex")
+        ? "codex login" : "CODEX_HOME=\(quoted) codex login"
+    case .google: return "agy login"
     }
-    return directory == Paths.absolute("~/.codex")
-      ? "codex login" : "CODEX_HOME=\(quoted) codex login"
   }
 }
 
@@ -111,7 +131,7 @@ public struct SystemClock: UsageClock {
 }
 
 public enum UsageSource: String, Codable, Sendable {
-  case codexAppServer, claudeOAuth, claudeStatusline
+  case codexAppServer, claudeOAuth, claudeStatusline, antigravityCLI
 }
 public struct QuotaSnapshot: Codable, Equatable, Sendable {
   public var weeklyUsedPercent: Double?
@@ -179,6 +199,10 @@ public enum FailureKind: Codable, Equatable, Sendable {
   case http(Int)
   case timeout, process, transport, authRequired, statuslineMissing
   case codexNodeNotFound
+  /// The Antigravity CLI is older than the commands Deltavee needs.
+  case antigravityOutdated
+  /// A signed-in Antigravity CLI exited without usage; only its own output says why.
+  case antigravityUsageFailed
   /// The stored access token passed its expiry; running the CLI refreshes it without signing in.
   case tokenExpired
 }
@@ -278,6 +302,10 @@ public enum AccountState: Codable, Equatable, Sendable {
       case .process: "CLI execution error"
       case .codexNodeNotFound:
         "Codex cannot find Node.js. Install the standalone Codex CLI or set a working CLI path."
+      case .antigravityOutdated:
+        "Antigravity CLI 1.5.28 or later is required. Update it, then refresh."
+      case .antigravityUsageFailed:
+        "Antigravity did not report usage. Run agy usage in Terminal to see why."
       case .transport: "Connection error"
       case .authRequired: "Sign-in required"
       case .tokenExpired: "Token expired"

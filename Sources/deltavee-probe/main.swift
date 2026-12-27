@@ -3,6 +3,7 @@ import Foundation
 
 // One-shot live check of the collectors without the menubar UI.
 // Usage: deltavee-probe <claude|codex> <configDir>
+//        deltavee-probe antigravity   (the CLI's one login on this Mac)
 //        deltavee-probe icon   (menubar title rendered from the app's persisted accounts.json/snapshots.json)
 // Prints only percentages, times, banked reset counts, source, and failure kind. Never prints tokens or
 // identity values.
@@ -20,16 +21,25 @@ if arguments.count == 2, arguments[1] == "icon" {
     exit(1)
   }
 }
-guard arguments.count == 3,
-  let provider = ["claude": Provider.anthropic, "codex": Provider.openai][arguments[1]]
-else {
-  FileHandle.standardError.write(Data("usage: deltavee-probe <claude|codex> <configDir>\n".utf8))
+let account: Account
+// The probe only reads; it never starts the app's background token refresh.
+let collector: any Collector
+switch (arguments.dropFirst().first, arguments.count) {
+case ("claude", 3):
+  account = Account(name: "probe", provider: .anthropic, configDir: arguments[2])
+  collector = ClaudeUsageCollector(refresher: nil)
+case ("codex", 3):
+  account = Account(name: "probe", provider: .openai, configDir: arguments[2])
+  collector = CodexAppServerCollector()
+case ("antigravity", 2):
+  account = Account(
+    name: "probe", provider: .google, configDir: Provider.google.defaultConfigDir)
+  collector = AntigravityUsageCollector()
+default:
+  FileHandle.standardError.write(
+    Data("usage: deltavee-probe <claude|codex> <configDir> | antigravity | icon\n".utf8))
   exit(2)
 }
-let account = Account(name: "probe", provider: provider, configDir: arguments[2])
-// The probe only reads; it never starts the app's background token refresh.
-let collector: any Collector =
-  provider == .anthropic ? ClaudeUsageCollector(refresher: nil) : CodexAppServerCollector()
 func describe(_ snapshot: QuotaSnapshot) -> String {
   let formatter = ISO8601DateFormatter()
   let weekly = snapshot.weeklyUsedPercent.map { String(format: "%.1f%%", $0) } ?? "--"

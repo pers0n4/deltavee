@@ -277,6 +277,11 @@ enum QuotaPresentation {
     return prefix + parts.joined(separator: " ")
   }
 
+  /// Antigravity limits each model group separately and Deltavee shows only the Gemini one.
+  static func weeklyQuotaLabel(_ provider: Provider) -> String {
+    provider == .google ? "Gemini weekly quota" : "Weekly quota"
+  }
+
   /// `email` is the account's detected email, used when the account has no label.
   static func accountAccessibilityLabel(_ account: Account, email: String?) -> String {
     let provider = account.provider.displayName

@@ -59,6 +59,7 @@ final class PersistenceTests: CoreTestCase {
       XCTAssertEqual(document.settings.intervalSeconds, 900)
       XCTAssertEqual(document.settings.codexPath, "/fake/bin/codex")
       XCTAssertEqual(document.settings.claudePath, "")
+      XCTAssertEqual(document.settings.antigravityPath, "")
     }
   }
   func testIntervalSnapsToNearestChoiceWithTiesTakingTheLongerInterval() throws {
@@ -267,11 +268,15 @@ final class PersistenceTests: CoreTestCase {
     XCTAssertTrue(restored[a.id]!.lastSuccess!.isStale(now: now))
   }
 
-  func testSnapshotStorePreservesUsageWhenSavingTransientCodexDiagnostic() throws {
+  func testSnapshotStorePreservesUsageWhenSavingTransientCLIDiagnostics() throws {
     let store = try SnapshotStore(directory: temporaryDirectory())
     let id = account().id
     let previous = snapshot(observedAt: now)
-    try store.save([id: .failed(.codexNodeNotFound, lastSuccess: previous)])
-    XCTAssertEqual(try store.load()[id], .failed(.process, lastSuccess: previous))
+    for kind in [
+      FailureKind.codexNodeNotFound, .antigravityOutdated, .antigravityUsageFailed,
+    ] {
+      try store.save([id: .failed(kind, lastSuccess: previous)])
+      XCTAssertEqual(try store.load()[id], .failed(.process, lastSuccess: previous))
+    }
   }
 }

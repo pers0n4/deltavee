@@ -14,17 +14,26 @@ public actor Scheduler {
   private var onResult: (@Sendable (Account, Result<CollectedUsage, CollectError>) async -> Void)?
   private let codex: any Collector
   private let claude: any Collector
+  private let antigravity: any Collector
+  /// Answers for a provider whose collector was not supplied, without launching anything.
+  private struct NoCollector: Collector {
+    func fetch(_ account: Account) async -> Result<CollectedUsage, CollectError> {
+      .failure(CollectError(.binaryNotFound))
+    }
+  }
   private let clock: any UsageClock
   /// Waits the given seconds; injected by tests together with `clock`.
   private let pause: @Sendable (TimeInterval) async throws -> Void
   public init(
-    codex: any Collector, claude: any Collector, clock: any UsageClock = SystemClock(),
+    codex: any Collector, claude: any Collector, antigravity: (any Collector)? = nil,
+    clock: any UsageClock = SystemClock(),
     pause: @escaping @Sendable (TimeInterval) async throws -> Void = {
       try await Task.sleep(for: .seconds($0))
     }
   ) {
     self.codex = codex
     self.claude = claude
+    self.antigravity = antigravity ?? NoCollector()
     self.clock = clock
     self.pause = pause
   }
@@ -81,7 +90,12 @@ public actor Scheduler {
     let previous = tasks[account.id]?.task
     previous?.cancel()
     let token = UUID()
-    let collector = account.provider == .openai ? codex : claude
+    let collector =
+      switch account.provider {
+      case .anthropic: claude
+      case .openai: codex
+      case .google: antigravity
+      }
     let clock = clock
     let task = Task {
       // Keep cancelled fetches (including process teardown) in the chain until they finish.

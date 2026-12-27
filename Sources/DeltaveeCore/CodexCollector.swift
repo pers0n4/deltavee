@@ -163,6 +163,14 @@ enum Parsing {
     let value = number.doubleValue
     return value.isFinite && (0...100).contains(value) ? value : nil
   }
+  /// A share from 0 through 1, excluding booleans.
+  static func fraction(_ value: Any?) -> Double? {
+    guard let number = value as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID() else {
+      return nil
+    }
+    let value = number.doubleValue
+    return value.isFinite && (0...1).contains(value) ? value : nil
+  }
   /// A non-negative whole number, excluding booleans.
   static func count(_ value: Any?) -> Int? {
     guard let number = value as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID() else {

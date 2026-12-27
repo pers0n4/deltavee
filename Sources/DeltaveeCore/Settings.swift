@@ -17,6 +17,7 @@ public struct Settings: Codable, Sendable, Equatable {
   public var intervalSeconds: Double = 600
   public var claudePath: String = ""
   public var codexPath: String = ""
+  public var antigravityPath: String = ""
   /// Tints the menu bar percentages with the weekly graph's severity colors.
   public var colorMenuBarUsage: Bool = false
   /// Keeps the panel's translucent popover material; `false` draws an opaque window background.
@@ -26,7 +27,7 @@ public struct Settings: Codable, Sendable, Equatable {
   public init() {}
   private enum CodingKeys: String, CodingKey {
     case mode, resetTimeMode, updatedTimeMode, timeFormat, claudeSource, intervalSeconds, codexPath
-    case claudePath
+    case claudePath, antigravityPath
     case colorMenuBarUsage, transparentPanel, theme
   }
   public init(from decoder: Decoder) throws {
@@ -38,6 +39,7 @@ public struct Settings: Codable, Sendable, Equatable {
       to: try container.decode(Double.self, forKey: .intervalSeconds))
     codexPath = try container.decode(String.self, forKey: .codexPath)
     claudePath = try container.decodeIfPresent(String.self, forKey: .claudePath) ?? ""
+    antigravityPath = try container.decodeIfPresent(String.self, forKey: .antigravityPath) ?? ""
     // Documents saved before the reset-time preference have no value for this key.
     resetTimeMode =
       try container.decodeIfPresent(TimeDisplayMode.self, forKey: .resetTimeMode) ?? .absolute

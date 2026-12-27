@@ -209,6 +209,9 @@ final class ModelsTests: CoreTestCase {
     XCTAssertEqual(
       Account(name: "Test", provider: .openai, configDir: "/tmp/fake'account/").signInCommand,
       "CODEX_HOME='/tmp/fake'\\''account' codex login")
+    XCTAssertEqual(
+      Account(name: "Test", provider: .google, configDir: "/tmp/ignored").signInCommand,
+      "agy login")
   }
   func testFailureMessagesAreEnglishWithAndWithoutPreviousUsage() {
     let cases: [(FailureKind, String)] = [
@@ -223,6 +226,14 @@ final class ModelsTests: CoreTestCase {
       (.authRequired, "Sign-in required"),
       (.tokenExpired, "Token expired"),
       (.statuslineMissing, "Statusline hook not installed or no data"),
+      (
+        .antigravityOutdated,
+        "Antigravity CLI 1.5.28 or later is required. Update it, then refresh."
+      ),
+      (
+        .antigravityUsageFailed,
+        "Antigravity did not report usage. Run agy usage in Terminal to see why."
+      ),
     ]
     let previousSnapshots: [QuotaSnapshot?] = [nil, snapshot()]
     for previous in previousSnapshots {

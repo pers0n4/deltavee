@@ -46,7 +46,7 @@ final class SettingsNavigationTests: XCTestCase {
       try await self.settle(window)
       let settingsFields = self.editableFields(in: window.contentView!).map(\.stringValue)
       XCTAssertEqual(
-        settingsFields, ["", "/fake/original-codex"],
+        settingsFields, ["", "/fake/original-codex", ""],
         "One scrolling Settings screen holds display and collection editors, but no accounts")
       XCTAssertLessThanOrEqual(window.contentLayoutRect.height, 600)
       XCTAssertEqual(window.contentLayoutRect.width, PanelView.width, accuracy: 1)
@@ -407,6 +407,22 @@ final class SettingsNavigationTests: XCTestCase {
       XCTAssertEqual(
         self.editableFields(in: try XCTUnwrap(window.contentView)).map(\.stringValue),
         ["", "~/.codex"], "The added account's card opens with its label and directory fields")
+    }
+  }
+
+  @MainActor
+  func testAntigravityCardHasNoDirectoryField() async throws {
+    try await withHost(accountCount: 0, maxHeight: 600) { fixture in
+      let window = fixture.window
+      window.contentView = NSHostingView(
+        rootView: SettingsView(
+          model: fixture.model, page: .accounts, adding: .google, width: PanelView.width,
+          maxHeight: 600, onClose: {}, onHeightChange: { _ in }))
+      try await self.settle(window)
+      XCTAssertEqual(try fixture.store.load().accounts.map(\.provider), [.google])
+      XCTAssertEqual(
+        self.editableFields(in: try XCTUnwrap(window.contentView)).map(\.stringValue), [""],
+        "The CLI has one login per Mac, so the card opens with only its label field")
     }
   }
 

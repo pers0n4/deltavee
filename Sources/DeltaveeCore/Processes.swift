@@ -382,6 +382,15 @@ public enum Executables {
       "codex", preferred: ["/opt/homebrew/bin/codex", "/usr/local/bin/codex"], home: home,
       path: path, configured: configured)
   }
+
+  public static func resolveAntigravity(
+    configured: String? = nil, home: String = NSHomeDirectory(),
+    path: String = ProcessInfo.processInfo.environment["PATH"] ?? ""
+  ) -> String? {
+    resolve(
+      "agy", preferred: ["/opt/homebrew/bin/agy", "/usr/local/bin/agy"], home: home,
+      path: path, configured: configured)
+  }
   public static func resolve(
     _ name: String, preferred: [String] = [], home: String = NSHomeDirectory(),
     path: String = ProcessInfo.processInfo.environment["PATH"] ?? "", configured: String? = nil

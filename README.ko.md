@@ -4,7 +4,7 @@
 
 <h1 align="center">Deltavee</h1>
 
-<p align="center">Claude와 Codex의 주간 구독 사용량을 계정별로 macOS 메뉴바에 표시합니다.</p>
+<p align="center">Claude, Codex, Antigravity의 주간 구독 사용량을 계정별로 macOS 메뉴바에 표시합니다.</p>
 
 <p align="center">
   <img src="https://img.shields.io/badge/macOS%2026%2B-000000?style=flat-square&logo=apple&logoColor=white" alt="macOS 26+">
@@ -17,7 +17,7 @@
 
 Deltavee(`/ˈdɛltəviː/`)라는 이름은 우주선이 궤도를 바꾸는 데 쓸 수 있는 속도 변화량 예산인 delta-v(Δv)에서 따왔습니다. 여기서는 agent가 쓸 수 있는 남은 사용량을 뜻합니다.
 
-Deltavee는 같은 제공자의 계정 여러 개를 포함해 Claude·Codex 계정을 함께 표시합니다. 계정마다 Claude Code나 Codex CLI가 이미 유지하는 로그인 상태를 읽으므로 앱 자체 로그인은 없습니다.
+Deltavee는 같은 제공자의 계정 여러 개를 포함해 Claude·Codex 계정을 함께 표시하고, Mac에 로그인된 Antigravity 계정 1개도 표시합니다. 계정마다 각 CLI가 이미 유지하는 로그인 상태를 사용하므로 앱 자체 로그인은 없습니다.
 
 <p align="center">
   <img src=".github/images/menubar-light.png" alt="계정 3개의 남은 주간 사용량 62%, 26%, 9%를 표시한 라이트 모드 Deltavee 메뉴바 항목과 시스템 메뉴바 항목, 시계" width="372">
@@ -44,6 +44,7 @@ Deltavee는 같은 제공자의 계정 여러 개를 포함해 Claude·Codex 계
 
 - Codex: 계정별로 Codex CLI를 실행해 주간 사용량을 조회합니다. 앱은 `auth.json`을 읽거나 쓰지 않습니다. OpenAI는 로컬 또는 오픈소스 앱의 app-server 인증을 허용하지만, 상업·호스팅 서비스에는 허용하지 않습니다([Codex app-server](https://learn.chatgpt.com/docs/app-server#auth-endpoints)).
 - Claude: CLI의 인증 정보로 비공식 API에 사용량을 요청하고, 조회에 실패하면 상태줄 기록을 읽습니다. 앱은 갱신 토큰을 사용하거나 인증 정보를 저장하지 않습니다. 액세스 토큰이 만료되면 백그라운드에서 Claude Code를 실행할 수 있습니다. [토큰 갱신과 사용량 비용](docs/collection.md#claude-token-expiration-and-cli-refresh)을 참고하세요.
+- Antigravity: 공식 Antigravity CLI(`agy`)를 실행해 Gemini 주간 사용량을 조회합니다. 토큰을 읽거나 모델을 호출하지 않습니다. Antigravity에서 쓰는 Claude·GPT 모델의 한도는 표시하지 않습니다. [Antigravity 수집](docs/collection.md#antigravity-collection)을 참고하세요.
 - 주간 사용량만 수집합니다. 5시간 한도 등 다른 한도는 표시하지 않습니다. banked reset은 어떤 한도를 되돌리는지와 관계없이 개수에 포함합니다. Codex reset은 패널에서 확인을 거쳐 사용할 수 있고, Claude reset은 앱에서 사용할 수 없습니다.
 - 앱 데이터는 `~/Library/Application Support/dev.pers0n4.deltavee/`에 저장하며 토큰은 저장하지 않습니다.
 
@@ -60,7 +61,7 @@ Deltavee는 같은 제공자의 계정 여러 개를 포함해 Claude·Codex 계
 
 - macOS 26 이상
 - Xcode 26 이상(소스 빌드용)
-- [Claude Code CLI](docs/collection.md#set-up-claude-code-cli-for-desktop-users) 또는 [Codex CLI](docs/collection.md#install-codex-cli-without-nodejs) 설치
+- [Claude Code CLI](docs/collection.md#set-up-claude-code-cli-for-desktop-users), [Codex CLI](docs/collection.md#install-codex-cli-without-nodejs), [Antigravity CLI](docs/collection.md#antigravity-collection) 1.5.28 이상 중 하나 설치
 - [mise](https://mise.jdx.dev/)(선택, mise 설치 또는 소스 빌드 task 실행용)
 
 ### 설치
@@ -121,7 +122,7 @@ open ~/Applications/Deltavee.app
 
 계정을 추가하기 전에 [수집 방식](#수집-방식)의 계정 위험 경고를 읽어 주세요.
 
-1. 계정마다 별도의 CLI 설정 디렉터리를 사용합니다. 이미 로그인했다면 해당 디렉터리를 그대로 사용하세요. 새로 로그인해야 한다면 아래에서 제공자와 계정에 맞는 예시만 실행하세요.
+1. Claude와 Codex는 계정마다 별도의 CLI 설정 디렉터리를 사용합니다. 이미 로그인했다면 해당 디렉터리를 그대로 사용하세요. 새로 로그인해야 한다면 아래에서 제공자와 계정에 맞는 예시만 실행하세요.
 
    **Claude Code**
 
@@ -139,9 +140,16 @@ open ~/Applications/Deltavee.app
 
    추가 계정은 CLI 환경 변수와 앱의 계정 설정에 같은 절대 경로를 지정합니다. 경로 끝에는 슬래시를 붙이지 않습니다.
 
-2. 패널 하단의 `Accounts…`를 열고 `Add Account`에서 제공자를 고릅니다. 새 계정 카드에 설정 디렉터리를 입력합니다. 레이블은 생략할 수 있습니다. 기본 디렉터리는 `~/.claude`, `~/.codex`입니다.
+   **Antigravity**
 
-두 제공자 모두 `CLI path (optional)`를 비워 두면 [실행 파일을 자동으로 탐색](docs/collection.md#cli-discovery-and-configuration)합니다.
+   ```bash
+   agy login    # CLI는 Mac마다 Google 계정 1개만 유지
+   agy usage    # CLI가 사용량을 조회할 수 있는지 확인
+   ```
+
+2. 패널 하단의 `Accounts…`를 열고 `Add Account`에서 제공자를 고릅니다. Claude와 Codex는 새 계정 카드에 설정 디렉터리를 입력합니다. 기본 디렉터리는 `~/.claude`, `~/.codex`입니다. Antigravity는 디렉터리 설정이 없고 한 번만 추가할 수 있습니다. 레이블은 생략할 수 있습니다.
+
+모든 제공자에서 `CLI path (optional)`를 비워 두면 [실행 파일을 자동으로 탐색](docs/collection.md#cli-discovery-and-configuration)합니다.
 
 ### 선택 설정
 

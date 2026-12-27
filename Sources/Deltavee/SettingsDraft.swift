@@ -67,11 +67,18 @@ struct SettingsDraft {
     return true
   }
 
+  /// Providers that can take another account; one without separate directories takes only one.
+  var addableProviders: [Provider] {
+    Provider.allCases.filter { provider in
+      provider.supportsConfigDirectories
+        || !document.accounts.contains { $0.provider == provider }
+    }
+  }
+
   mutating func add(_ provider: Provider) {
+    guard addableProviders.contains(provider) else { return }
     document.accounts.append(
-      Account(
-        name: "", provider: provider,
-        configDir: provider == .anthropic ? "~/.claude" : "~/.codex"))
+      Account(name: "", provider: provider, configDir: provider.defaultConfigDir))
     normalizeOrder()
   }
 

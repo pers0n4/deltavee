@@ -75,8 +75,9 @@ struct PanelView: View {
                 .fixedSize(horizontal: false, vertical: true)
               // Choosing a provider adds the account and opens its card for the directory and label.
               Menu("Add Account") {
-                Button("Claude") { open(.accounts, adding: .anthropic) }
-                Button("Codex") { open(.accounts, adding: .openai) }
+                ForEach(Provider.allCases, id: \.self) { provider in
+                  Button(provider.displayName) { open(.accounts, adding: provider) }
+                }
               }.fixedSize()
             }.font(.callout).foregroundStyle(.secondary).padding(16)
           }
@@ -400,6 +401,7 @@ private struct AccountRow: View {
   let resetActions: ResetUseActions
   let accept: () -> Void
   let refresh: () -> Void
+  private var quotaLabel: String { QuotaPresentation.weeklyQuotaLabel(account.provider) }
   var body: some View {
     VStack(alignment: .leading, spacing: 8) {
       HStack(alignment: .top, spacing: 8) {
@@ -441,7 +443,7 @@ private struct AccountRow: View {
             "Refresh \(QuotaPresentation.accountAccessibilityLabel(account, email: email))")
       }
       HStack(alignment: .firstTextBaseline) {
-        Text("Weekly quota").foregroundStyle(.secondary)
+        Text(quotaLabel).foregroundStyle(.secondary)
         Spacer()
         Text(
           "\(IconRenderer.percentage(state.lastSuccess?.weeklyUsedPercent, mode: mode)) \(mode == .used ? "used" : "remaining")"
@@ -455,7 +457,7 @@ private struct AccountRow: View {
           .progressViewStyle(
             QuotaProgressStyle(color: Color(nsColor: QuotaPresentation.usageColor(severity)))
           )
-          .accessibilityLabel(mode == .used ? "Weekly quota used" : "Weekly quota remaining")
+          .accessibilityLabel("\(quotaLabel) \(mode == .used ? "used" : "remaining")")
       }
       // While held, the rate-limit note replaces the failure message and the command it introduces.
       if let heldUntil {
@@ -470,7 +472,7 @@ private struct AccountRow: View {
         }
       }
       if let snapshot = state.lastSuccess {
-        if snapshot.weeklyUsedPercent == nil { Text("Weekly quota unavailable").font(.caption) }
+        if snapshot.weeklyUsedPercent == nil { Text("\(quotaLabel) unavailable").font(.caption) }
         VStack(spacing: 2) {
           AccountMetaLine(
             snapshot: snapshot, now: now, resetTimeMode: resetTimeMode,

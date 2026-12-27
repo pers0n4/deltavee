@@ -273,20 +273,18 @@ struct SettingsView: View {
       }
       helpText("Drag the handles to reorder.")
       if draft.document.accounts.isEmpty {
-        Text("No accounts yet. Add a Claude or Codex account below.")
+        Text("No accounts yet. Add a Claude, Codex, or Antigravity account below.")
           .font(.callout).foregroundStyle(.secondary).padding(.vertical, 12)
       }
       ForEach($draft.document.accounts) { account in
         accountCard(account)
       }
       Menu {
-        Button("Claude") {
-          draft.add(.anthropic)
-          expandLastAccount()
-        }
-        Button("Codex") {
-          draft.add(.openai)
-          expandLastAccount()
+        ForEach(draft.addableProviders, id: \.self) { provider in
+          Button(provider.displayName) {
+            draft.add(provider)
+            expandLastAccount()
+          }
         }
       } label: {
         Label("Add Account", systemImage: "plus").frame(maxWidth: .infinity)
@@ -447,15 +445,19 @@ struct SettingsView: View {
         .textFieldStyle(.roundedBorder).accessibilityLabel("Optional label for \(label)")
       }
       // The provider is chosen when adding and fixed afterwards; the card header shows it.
-      VStack(alignment: .leading, spacing: 5) {
-        Text("Configuration directory").font(.caption).foregroundStyle(.secondary)
-        CommitTextField(
-          value.provider == .anthropic ? "~/.claude" : "~/.codex",
-          value: accountField(value.id, \.configDir, missing: ""),
-          onCommit: apply
-        )
-        .font(.system(.callout, design: .monospaced)).textFieldStyle(.roundedBorder)
-        .accessibilityLabel("Configuration directory for \(label)")
+      if value.provider.supportsConfigDirectories {
+        VStack(alignment: .leading, spacing: 5) {
+          Text("Configuration directory").font(.caption).foregroundStyle(.secondary)
+          CommitTextField(
+            value.provider.defaultConfigDir,
+            value: accountField(value.id, \.configDir, missing: ""),
+            onCommit: apply
+          )
+          .font(.system(.callout, design: .monospaced)).textFieldStyle(.roundedBorder)
+          .accessibilityLabel("Configuration directory for \(label)")
+        }
+      } else {
+        helpText("Uses the one account signed in to the Antigravity CLI on this Mac.")
       }
       Divider()
       // Destructive action last and trailing, apart from the fields; confirmed in place.
@@ -661,6 +663,22 @@ struct SettingsView: View {
                 "Codex authentication terms",
                 destination: URL(
                   string: "https://learn.chatgpt.com/docs/app-server#auth-endpoints")!)
+            }.font(.caption).padding(.top, 6)
+          }
+        }.frame(maxWidth: .infinity, alignment: .leading).padding(8)
+      }
+      GroupBox("Antigravity") {
+        VStack(alignment: .leading, spacing: 8) {
+          cliPathField("Antigravity", value: $draft.document.settings.antigravityPath)
+          helpText("Shows the Gemini weekly quota only.")
+          SettingsTermsDetails {
+            VStack(alignment: .leading, spacing: 8) {
+              helpText(
+                "Runs the official CLI without reading its tokens. Google permits headless use of the unmodified CLI, but its terms do not mention usage monitors. Account safety is not guaranteed."
+              )
+              Link(
+                "Antigravity terms",
+                destination: URL(string: "https://antigravity.google/terms")!)
             }.font(.caption).padding(.top, 6)
           }
         }.frame(maxWidth: .infinity, alignment: .leading).padding(8)
