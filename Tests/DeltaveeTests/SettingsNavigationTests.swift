@@ -393,8 +393,9 @@ final class SettingsNavigationTests: XCTestCase {
       // SwiftUI builds the menu's items only while it tracks, so the choice is driven below
       // through the same Accounts screen entry point the menu items call.
       XCTAssertEqual(
-        self.popUpButtons(in: try XCTUnwrap(window.contentView)).count, 1,
-        "The empty panel offers one Add Account menu")
+        self.accessibilityValues(in: try XCTUnwrap(window.contentView)).filter {
+          $0 == "Add Account"
+        }.count, 1, "The empty panel offers one Add Account menu")
       window.contentView = NSHostingView(
         rootView: SettingsView(
           model: fixture.model, page: .accounts, adding: .openai, width: PanelView.width,
@@ -429,6 +430,20 @@ final class SettingsNavigationTests: XCTestCase {
   private func switches(in view: NSView) -> [NSSwitch] {
     if let control = view as? NSSwitch { return [control] }
     return view.subviews.flatMap { switches(in: $0) }
+  }
+
+  /// Accessibility values under an element. SwiftUI's `Menu` has no `NSPopUpButton` to find on
+  /// macOS 27.3.1 (verified 2026-12-27); there it exposes its title as a value, unlike a `Button`.
+  @MainActor
+  private func accessibilityValues(in element: Any) -> [String] {
+    // SwiftUI's nodes answer these methods without conforming to `NSAccessibilityProtocol`.
+    func read(_ selector: Selector) -> Any? {
+      guard let object = element as? NSObject, object.responds(to: selector) else { return nil }
+      return object.perform(selector)?.takeUnretainedValue()
+    }
+    let value = read(#selector(NSAccessibilityProtocol.accessibilityValue)) as? String
+    let children = read(#selector(NSAccessibilityProtocol.accessibilityChildren)) as? [Any] ?? []
+    return [value].compactMap { $0 } + children.flatMap { accessibilityValues(in: $0) }
   }
 
   @MainActor
