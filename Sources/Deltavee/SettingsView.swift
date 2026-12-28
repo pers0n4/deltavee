@@ -4,6 +4,25 @@ import Foundation
 import ServiceManagement
 import SwiftUI
 
+/// A warning whose icon alone is orange: small orange text is hard to read on a light background.
+private struct WarningLabel: View {
+  private let title: LocalizedStringKey
+  private let systemImage: String
+
+  init(_ title: LocalizedStringKey, systemImage: String) {
+    self.title = title
+    self.systemImage = systemImage
+  }
+
+  var body: some View {
+    Label {
+      Text(title)
+    } icon: {
+      Image(systemName: systemImage).foregroundStyle(.orange)
+    }
+  }
+}
+
 /// A text field that applies its value on Return, when editing ends (focus loss), or when it
 /// leaves the screen, not on every keystroke.
 private struct CommitTextField: View {
@@ -292,11 +311,11 @@ struct SettingsView: View {
         Label("Add Account", systemImage: "plus").frame(maxWidth: .infinity)
       }
       if draft.hasMissingDirectory {
-        Label(
+        WarningLabel(
           "Every account needs a configuration directory. Until then, the last directory is kept.",
           systemImage: "exclamationmark.circle"
         )
-        .font(.caption).foregroundStyle(.orange)
+        .font(.caption)
       }
     }.coordinateSpace(name: Self.accountListSpace)
   }
@@ -575,8 +594,7 @@ struct SettingsView: View {
           }
           if model.loginNeedsApproval {
             HStack(spacing: 6) {
-              Label("Needs approval in Login Items.", systemImage: "exclamationmark.circle")
-                .foregroundStyle(.orange)
+              WarningLabel("Needs approval in Login Items.", systemImage: "exclamationmark.circle")
               Spacer(minLength: 0)
               Button("Open") { SMAppService.openSystemSettingsLoginItems() }
                 .buttonStyle(.borderless)
@@ -631,11 +649,11 @@ struct SettingsView: View {
             helpText(
               "New observations require Claude Code. Refresh only rereads the latest capture.")
           } else {
-            Label(
+            WarningLabel(
               "Private OAuth requests may violate provider terms.",
               systemImage: "exclamationmark.triangle"
             )
-            .font(.caption).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
+            .font(.caption).fixedSize(horizontal: false, vertical: true)
           }
           SettingsTermsDetails {
             VStack(alignment: .leading, spacing: 8) {

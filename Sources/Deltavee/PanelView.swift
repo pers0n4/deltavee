@@ -37,9 +37,11 @@ struct PanelView: View {
     }.frame(width: Self.width)
       .fixedSize(horizontal: false, vertical: true)
       // The window keeps its popover material; an opaque fill covers it when transparency is off.
+      // Settings and Accounts are always opaque: over dark windows the light material turns gray,
+      // which makes text fields stand out and small text hard to read.
       .background {
         // The material's maskImage does not clip subviews, so the fill follows the same corners.
-        if !model.document.settings.transparentPanel {
+        if page != nil || !model.document.settings.transparentPanel {
           RoundedRectangle(cornerRadius: Self.cornerRadius, style: .circular)
             .fill(Color(nsColor: .windowBackgroundColor))
         }

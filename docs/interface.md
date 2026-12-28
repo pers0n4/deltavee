@@ -77,7 +77,7 @@ The logos identify account providers. Deltavee is not an official Anthropic or O
 | Control | Behavior |
 | --- | --- |
 | `Theme` | `System` (default), `Light`, or `Dark` for the panel and settings. Menu bar text follows the menu bar's own appearance. |
-| `Translucent panel` | On by default; turn it off for an opaque panel background. |
+| `Translucent panel` | On by default; turn it off for an opaque usage panel. The `Settings` and `Accounts` screens are always opaque. |
 | `Show usage as` | `Remaining` (default) or `Used`. Risk colors always reflect consumption. |
 | `Color menu bar usage` | Off by default; enables colored dots and a usage-range legend. |
 | `Reset time` / `Updated time` | Choose `Date & Time` or `Countdown` for resets, and `Date & Time` or `Time Ago` for observations. Tooltips retain absolute times. |

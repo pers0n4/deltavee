@@ -60,6 +60,41 @@ final class SettingsNavigationTests: XCTestCase {
     }
   }
 
+  /// Over dark windows the translucent light material turns gray, so only the usage panel uses it.
+  @MainActor
+  func testSettingsAndAccountsStayOpaqueWhenPanelIsTranslucent() async throws {
+    try await withHost(maxHeight: 600) { fixture in
+      let window = fixture.window
+      @MainActor func opaqueFraction() throws -> Double {
+        let bitmap = try self.snapshot(window.contentView!)
+        var opaque = 0
+        for y in 0..<bitmap.pixelsHigh {
+          for x in 0..<bitmap.pixelsWide
+          where (bitmap.colorAt(x: x, y: y)?.alphaComponent ?? 0) > 0.99 {
+            opaque += 1
+          }
+        }
+        return Double(opaque) / Double(bitmap.pixelsWide * bitmap.pixelsHigh)
+      }
+      XCTAssertTrue(fixture.model.document.settings.transparentPanel)
+      try await self.settle(window)
+      XCTAssertLessThan(try opaqueFraction(), 0.5, "The usage panel must show the material")
+
+      try self.press(",", keyCode: 43, modifiers: .command, in: window)
+      try await self.settle(window)
+      XCTAssertGreaterThan(try opaqueFraction(), 0.99, "Settings must cover the material")
+      try self.press("\u{1b}", keyCode: 53, in: window)
+      try await self.settle(window)
+
+      try self.openAccounts(in: window)
+      try await self.settle(window)
+      XCTAssertGreaterThan(try opaqueFraction(), 0.99, "Accounts must cover the material")
+      try self.press("\u{1b}", keyCode: 53, in: window)
+      try await self.settle(window)
+      XCTAssertLessThan(try opaqueFraction(), 0.5, "Leaving the screens must restore the material")
+    }
+  }
+
   @MainActor
   func testSettingsScrollsAsOneScreenWhenTallerThanCap() async throws {
     try await withHost(maxHeight: 400) { fixture in
@@ -471,8 +506,9 @@ final class SettingsNavigationTests: XCTestCase {
       try await self.settle(window)
       let host = try XCTUnwrap(window.contentView)
       let before = try self.snapshot(host)
-      // The test window has no background, so card fills are the only painted rows at this column.
-      let cards = try XCTUnwrap(self.cardRows(in: before, column: 250), "Cards not found")
+      // The column runs through the cards' inner padding, clear of text and controls, so card fills
+      // are its only rows that differ from the panel background.
+      let cards = try XCTUnwrap(self.cardRows(in: before, column: 20), "Cards not found")
       let handles = cards.map { NSRect(x: 25, y: $0.lowerBound, width: 24, height: $0.count) }
       XCTAssertLessThan(handles[1].midY, handles[0].midY, "Cards stack downward")
       let start = NSPoint(x: handles[0].midX, y: handles[0].midY)
@@ -508,17 +544,27 @@ final class SettingsNavigationTests: XCTestCase {
     }
   }
 
-  /// Window-coordinate (bottom-up) row ranges of three consecutive equal-height painted bands,
-  /// which are the collapsed account cards.
+  /// Window-coordinate (bottom-up) row ranges of three consecutive equal-height bands that differ
+  /// from the panel background, which are the collapsed account cards.
   @MainActor
   private func cardRows(in bitmap: NSBitmapImageRep, column: CGFloat) -> [Range<Int>]? {
     let scale = CGFloat(bitmap.pixelsWide) / bitmap.size.width
     let x = Int(column * scale)
+    // The panel's side margin holds only the background.
+    guard
+      let background = bitmap.colorAt(x: Int(4 * scale), y: bitmap.pixelsHigh / 2)?
+        .usingColorSpace(.deviceRGB)
+    else { return nil }
+    func isCard(_ y: Int) -> Bool {
+      guard let color = bitmap.colorAt(x: x, y: y)?.usingColorSpace(.deviceRGB) else {
+        return false
+      }
+      return abs(color.redComponent - background.redComponent) > 0.01
+    }
     var bands: [Range<Int>] = []
     var start: Int?
     for y in 0...bitmap.pixelsHigh {
-      let painted =
-        y < bitmap.pixelsHigh && (bitmap.colorAt(x: x, y: y)?.alphaComponent ?? 0) > 0.01
+      let painted = y < bitmap.pixelsHigh && isCard(y)
       if painted, start == nil { start = y }
       if !painted, let first = start {
         bands.append(first..<y)
