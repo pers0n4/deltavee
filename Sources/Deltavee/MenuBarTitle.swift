@@ -62,7 +62,7 @@ enum MenuBarTitle {
     let font = NSFont.menuBarFont(ofSize: 0)
     guard !parts.isEmpty else {
       return NSAttributedString(
-        string: "Δ --", attributes: [.font: font, .foregroundColor: NSColor.labelColor])
+        string: "Δv", attributes: [.font: font, .foregroundColor: NSColor.labelColor])
     }
     let title = NSMutableAttributedString(string: "")
     for (index, part) in parts.enumerated() {

@@ -264,7 +264,7 @@ final class MenuBarTitleTests: XCTestCase {
   func testEmptyAccountsRemainVisible() throws {
     for colorUsage in [false, true] {
       let title = MenuBarTitle.attributedString(parts: [], colorUsage: colorUsage)
-      XCTAssertEqual(title.string, "Δ --")
+      XCTAssertEqual(title.string, "Δv")
       var range = NSRange()
       let attributes = title.attributes(at: 0, effectiveRange: &range)
       XCTAssertEqual(
