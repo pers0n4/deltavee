@@ -10,12 +10,14 @@ import XCTest
 
 /// Stand-in for the status item and its display: a button in a never-ordered window at the top of
 /// a fixed 1440×900 screen, so the panel's height cap and placement ignore the live menu bar and
-/// the real displays. Pass `screen` to `MenuPanelController(screen:)`.
+/// the real displays. The screen lies far outside the real displays, so the panel never covers the
+/// user's work. Pass `screen` to `MenuPanelController(screen:)` with `takesKeyFocus: false`.
 @MainActor
 final class TestPanelAnchor {
+  static let origin = NSPoint(x: -20_000, y: -20_000)
   static let screen = MenuPanelScreen(
-    frame: NSRect(x: 0, y: 0, width: 1440, height: 900),
-    visibleFrame: NSRect(x: 0, y: 0, width: 1440, height: 875))
+    frame: NSRect(x: origin.x, y: origin.y, width: 1440, height: 900),
+    visibleFrame: NSRect(x: origin.x, y: origin.y, width: 1440, height: 875))
   let window: NSWindow
   let button = NSButton(title: "Panel test", target: nil, action: nil)
   let screen: (NSButton?) -> MenuPanelScreen? = { _ in TestPanelAnchor.screen }
@@ -160,7 +162,9 @@ final class MenuPanelTests: XCTestCase {
     XCTAssertFalse(panel.styleMask.contains(.titled))
     XCTAssertTrue(panel.styleMask.contains(.nonactivatingPanel))
     XCTAssertEqual(panel.animationBehavior, .none)
-    XCTAssertTrue(panel.canBecomeKey)
+    XCTAssertTrue(
+      MenuPanel(contentRect: .zero, styleMask: [.borderless], backing: .buffered, defer: true)
+        .canBecomeKey, "The app's panel accepts keyboard input")
     XCTAssertFalse(panel.canBecomeMain)
     XCTAssertFalse(controller.isPresented)
     XCTAssertFalse(panel.isVisible)
@@ -169,6 +173,10 @@ final class MenuPanelTests: XCTestCase {
     try await settle(panel)
     XCTAssertTrue(controller.isPresented)
     XCTAssertTrue(panel.isVisible)
+    XCTAssertFalse(panel.isKeyWindow, "Tests must not take the user's keyboard focus")
+    XCTAssertFalse(
+      NSScreen.screens.contains { $0.frame.intersects(panel.frame) },
+      "Tests must not cover the user's work")
     XCTAssertEqual(panel.alphaValue, 1)
     XCTAssertGreaterThan(panel.frame.height, 100)
     let original = panel.frame
@@ -400,7 +408,7 @@ final class MenuPanelTests: XCTestCase {
     defer { fixture.shutdown() }
     let monitored = MenuPanelController(
       model: fixture.model, button: { [anchor = fixture.anchor] in anchor.button },
-      reduceMotion: { true }, screen: fixture.anchor.screen)
+      reduceMotion: { true }, takesKeyFocus: false, screen: fixture.anchor.screen)
     defer { monitored.shutdown() }
     // No run-loop turn between show and the posted notification, so real app switches cannot interfere.
     fixture.controller.show()
@@ -422,20 +430,22 @@ final class MenuPanelTests: XCTestCase {
     defer { fixture.shutdown() }
     // Cap: the visible height minus the 40pt screen margin, not the real display's height.
     let cap: CGFloat = 160
+    let origin = TestPanelAnchor.origin
     let short = MenuPanelScreen(
-      frame: NSRect(x: 0, y: 0, width: 1440, height: 900),
-      visibleFrame: NSRect(x: 0, y: 675, width: 1440, height: cap + 40))
+      frame: NSRect(x: origin.x, y: origin.y, width: 1440, height: 900),
+      visibleFrame: NSRect(x: origin.x, y: origin.y + 675, width: 1440, height: cap + 40))
     fixture.model.document.accounts = (0..<8).map {
       Account(name: "Account \($0)", provider: .openai, configDir: "/fake/cap-\($0)")
     }
 
     // Premise: uncapped, the panel is clearly taller than the cap, so the cap must clip it.
     let tall = MenuPanelScreen(
-      frame: NSRect(x: 0, y: 0, width: 1440, height: 5100),
-      visibleFrame: NSRect(x: 0, y: 0, width: 1440, height: 5075))
+      frame: NSRect(x: origin.x, y: origin.y, width: 1440, height: 5100),
+      visibleFrame: NSRect(x: origin.x, y: origin.y, width: 1440, height: 5075))
     let uncapped = MenuPanelController(
       model: fixture.model, button: { [anchor = fixture.anchor] in anchor.button },
-      reduceMotion: { true }, monitorsSystemEvents: false, screen: { _ in tall })
+      reduceMotion: { true }, monitorsSystemEvents: false, takesKeyFocus: false,
+      screen: { _ in tall })
     uncapped.show()
     try await settle(uncapped.panel)
     let natural = uncapped.panel.frame.height
@@ -444,16 +454,17 @@ final class MenuPanelTests: XCTestCase {
 
     let controller = MenuPanelController(
       model: fixture.model, button: { [anchor = fixture.anchor] in anchor.button },
-      reduceMotion: { true }, monitorsSystemEvents: false, screen: { _ in short })
+      reduceMotion: { true }, monitorsSystemEvents: false, takesKeyFocus: false,
+      screen: { _ in short })
     defer { controller.shutdown() }
     controller.show()
     try await settle(controller.panel)
 
     let frame = controller.panel.frame
     XCTAssertEqual(frame.height, cap, accuracy: 1)
-    XCTAssertEqual(frame.minX, 200, accuracy: 1)
+    XCTAssertEqual(frame.minX, origin.x + 200, accuracy: 1)
     // The anchor (y 877) sits in the menu bar strip above the visible top (875).
-    XCTAssertEqual(frame.maxY, 875 - MenuPanelPlacement.gap, accuracy: 1)
+    XCTAssertEqual(frame.maxY, origin.y + 875 - MenuPanelPlacement.gap, accuracy: 1)
     XCTAssertGreaterThanOrEqual(frame.minY, short.visibleFrame.minY + MenuPanelPlacement.inset)
   }
 
@@ -605,7 +616,7 @@ final class MenuPanelTests: XCTestCase {
       let button = anchor.button
       controller = MenuPanelController(
         model: model, button: { button }, reduceMotion: { true }, monitorsSystemEvents: false,
-        screen: anchor.screen)
+        takesKeyFocus: false, screen: anchor.screen)
     }
 
     func shutdown() {

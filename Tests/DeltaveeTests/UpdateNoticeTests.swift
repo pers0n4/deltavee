@@ -85,7 +85,7 @@ final class UpdateNoticeTests: XCTestCase {
         snapshotStore: SnapshotStore(directory: directory), updates: updates)
       let controller = MenuPanelController(
         model: model, button: { anchor.button }, reduceMotion: { true },
-        monitorsSystemEvents: false, screen: anchor.screen)
+        monitorsSystemEvents: false, takesKeyFocus: false, screen: anchor.screen)
       defer { controller.shutdown() }
 
       controller.show()

@@ -7,7 +7,8 @@ import SwiftUI
 @MainActor
 final class MenuPanel: NSPanel {
   var onCancel: (() -> Void)?
-  override var canBecomeKey: Bool { true }
+  var takesKeyFocus = true
+  override var canBecomeKey: Bool { takesKeyFocus }
   override var canBecomeMain: Bool { false }
   override func cancelOperation(_ sender: Any?) { onCancel?() }
 }
@@ -91,6 +92,8 @@ final class MenuPanelController {
     // Tests disable the desktop-wide mouse monitors and app/Space switch observers, which react to
     // whatever the user does while the suite runs.
     monitorsSystemEvents: Bool = true,
+    // Tests keep the panel from becoming key, which would take the keyboard from the user's app.
+    takesKeyFocus: Bool = true,
     // Tests pass a fixed screen so the height cap and placement do not follow the real display.
     screen: @escaping (NSButton?) -> MenuPanelScreen? = {
       MenuPanelController.systemScreen(for: $0)
@@ -105,6 +108,7 @@ final class MenuPanelController {
       contentRect: NSRect(x: 0, y: 0, width: PanelView.width, height: 1),
       styleMask: [.borderless, .nonactivatingPanel, .fullSizeContentView],
       backing: .buffered, defer: false)
+    panel.takesKeyFocus = takesKeyFocus
     panel.level = .popUpMenu
     panel.hidesOnDeactivate = false
     panel.becomesKeyOnlyIfNeeded = false
