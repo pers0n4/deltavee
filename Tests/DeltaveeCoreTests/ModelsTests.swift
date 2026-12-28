@@ -3,6 +3,13 @@ import XCTest
 @testable import DeltaveeCore
 
 final class ModelsTests: CoreTestCase {
+  func testOnlyTheDevAppLeavesTheReleaseDataFolder() {
+    let folder = { Paths.applicationSupport(bundleIdentifier: $0).lastPathComponent }
+    XCTAssertEqual(folder("dev.pers0n4.deltavee.dev"), "dev.pers0n4.deltavee.dev")
+    XCTAssertEqual(folder("dev.pers0n4.deltavee"), "dev.pers0n4.deltavee")
+    XCTAssertEqual(folder("com.apple.dt.xctest.tool"), "dev.pers0n4.deltavee")
+    XCTAssertEqual(folder(nil), "dev.pers0n4.deltavee")
+  }
   func testStaleBoundary59And61Minutes() {
     XCTAssertFalse(snapshot(observedAt: now.addingTimeInterval(-59 * 60)).isStale(now: now))
     XCTAssertFalse(snapshot(observedAt: now.addingTimeInterval(-3600)).isStale(now: now))

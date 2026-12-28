@@ -9,6 +9,7 @@
 # click-through strip covers the top of the main display, so window shadows do not shade the bar. It sends no keyboard or mouse input.
 #
 # Usage: sh scripts/menubar-capture.sh [app]   (default: ~/Applications/Deltavee.app)
+# The fixtures use the release data folder, so [app] cannot be Deltavee Dev.app.
 # DELTAVEE_CAPTURE_BATCH sets how many instances share the menu bar at once (default 4).
 # Output: scratch/menubar-capture/menubar.png and menubar.txt (measured contrast) in the repository.
 # Intermediate files (helper, fake homes, raw shots) stay in ~/Library/Caches/deltavee/menubar-capture.

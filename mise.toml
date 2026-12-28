@@ -20,7 +20,11 @@ run = [
 
 [tasks.build]
 description = "Build the release app bundle and sign it"
-run = "sh scripts/bundle.sh"
+run = "APP_VARIANT=release sh scripts/bundle.sh"
+
+[tasks."build:dev"]
+description = "Build Deltavee Dev.app, which has its own bundle identifier and data folder, and sign it"
+run = "APP_VARIANT=dev sh scripts/bundle.sh"
 
 [tasks."build:release"]
 description = "Build a certificate-signed, timestamped release app using ignored .env.production; does not install, notarize, or publish"
@@ -29,7 +33,7 @@ run = '''
 case "${SIGN_IDENTITY:-}" in
   ""|-) echo "Set SIGN_IDENTITY to a certificate fingerprint in .env.production" >&2; exit 1 ;;
 esac
-exec sh scripts/bundle.sh
+APP_VARIANT=release sh scripts/bundle.sh
 '''
 
 [tasks."release:notarize"]
@@ -45,8 +49,12 @@ run = "sh scripts/publish-release.sh"
 [tasks.install]
 description = "Install the app bundle"
 depends = ["build"]
-run = "sh scripts/install.sh"
+run = "APP_VARIANT=release sh scripts/install.sh"
 
+[tasks."install:dev"]
+description = "Build and install Deltavee Dev.app to ~/Applications, next to Deltavee.app"
+depends = ["build:dev"]
+run = "APP_VARIANT=dev sh scripts/install.sh"
 
 [tasks.screenshots]
 description = "Regenerate README screenshots from fake accounts and export the app icon, overwriting files in .github/images"

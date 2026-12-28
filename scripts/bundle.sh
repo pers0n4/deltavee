@@ -5,11 +5,13 @@ ROOT=$(dirname -- "$0")
 ROOT=$(CDPATH='' cd -- "$ROOT/.." && pwd -P)
 # shellcheck source=scripts/release-common.sh
 . "$ROOT/scripts/release-common.sh"
+# shellcheck source=scripts/variant.sh
+. "$ROOT/scripts/variant.sh"
 APP_VERSION="${APP_VERSION-0.1.0}"
 BUILD_NUMBER="${BUILD_NUMBER-1}"
 release_validate_version "$APP_VERSION" "$BUILD_NUMBER"
 SOURCE_REVISION=$(release_clean_source_revision || :)
-APP="$DIST_APP"
+APP="$CACHE/dist/$APP_NAME.app"
 swift build --package-path "$ROOT" --scratch-path "$CACHE/build" -c release
 BIN=$(swift build --package-path "$ROOT" --scratch-path "$CACHE/build" -c release --show-bin-path)
 mkdir -p "$APP/Contents/MacOS"
@@ -22,8 +24,9 @@ mkdir -p "$APP/Contents/Resources"
 rm -rf "$APP/Contents/Resources/Deltavee_Deltavee.bundle"
 cp -R "$BIN/Deltavee_Deltavee.bundle" "$APP/Contents/Resources/"
 printf '%s\n' '<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd"><plist version="1.0"><dict/></plist>' >"$APP/Contents/Info.plist"
-/usr/bin/plutil -insert CFBundleIdentifier -string dev.pers0n4.deltavee "$APP/Contents/Info.plist"
-/usr/bin/plutil -insert CFBundleName -string Deltavee "$APP/Contents/Info.plist"
+/usr/bin/plutil -insert CFBundleIdentifier -string "$BUNDLE_ID" "$APP/Contents/Info.plist"
+/usr/bin/plutil -insert CFBundleName -string "$APP_NAME" "$APP/Contents/Info.plist"
+/usr/bin/plutil -insert CFBundleDisplayName -string "$APP_NAME" "$APP/Contents/Info.plist"
 /usr/bin/plutil -insert CFBundleExecutable -string Deltavee "$APP/Contents/Info.plist"
 /usr/bin/plutil -insert CFBundlePackageType -string APPL "$APP/Contents/Info.plist"
 /usr/bin/plutil -insert CFBundleShortVersionString -string "$APP_VERSION" "$APP/Contents/Info.plist"
@@ -50,9 +53,11 @@ if [ -z "$ICON_NAME" ]; then
 	exit 1
 fi
 /usr/bin/plutil -insert CFBundleIconName -string "$ICON_NAME" "$APP/Contents/Info.plist"
-# Ship the hook so the app can install or refresh it at launch.
-cp "$ROOT/Assets/claude-statusline-capture.sh" "$APP/Contents/Resources/claude-statusline-capture.sh"
-chmod 755 "$APP/Contents/Resources/claude-statusline-capture.sh"
+# Ship the hook so the app can install or refresh it at launch. It writes to this variant's data folder.
+HOOK="$APP/Contents/Resources/claude-statusline-capture.sh"
+sed "s|/dev\.pers0n4\.deltavee/|/$BUNDLE_ID/|" "$ROOT/Assets/claude-statusline-capture.sh" >"$HOOK"
+grep -Fq "/$BUNDLE_ID/statusline" "$HOOK" || release_fail "Could not set the data folder in $HOOK; check the path in Assets/claude-statusline-capture.sh"
+chmod 755 "$HOOK"
 # A dirty or changing checkout remains buildable locally, but is not a release candidate.
 if [ -n "$SOURCE_REVISION" ] && [ "$(release_clean_source_revision || :)" = "$SOURCE_REVISION" ]; then
 	/usr/bin/plutil -insert DeltaveeSourceRevision -string "$SOURCE_REVISION" "$APP/Contents/Info.plist"

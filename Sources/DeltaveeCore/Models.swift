@@ -56,8 +56,15 @@ public enum ClaudeConfigDirVariable: Sendable, Equatable, CaseIterable { case un
 
 public enum Paths {
   public static var applicationSupport: URL {
-    FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(
-      "Library/Application Support/dev.pers0n4.deltavee", isDirectory: true)
+    applicationSupport(bundleIdentifier: Bundle.main.bundleIdentifier)
+  }
+  /// Deltavee Dev (`scripts/variant.sh`) keeps its data apart from the release app's. Any other
+  /// process, such as `deltavee-probe`, which has no bundle identifier, uses the release folder.
+  static func applicationSupport(bundleIdentifier: String?) -> URL {
+    let dev = "dev.pers0n4.deltavee.dev"
+    let folder = bundleIdentifier == dev ? dev : "dev.pers0n4.deltavee"
+    return FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(
+      "Library/Application Support/\(folder)", isDirectory: true)
   }
   public static func absolute(_ path: String) -> String {
     URL(fileURLWithPath: (path as NSString).expandingTildeInPath).standardizedFileURL.path

@@ -1,9 +1,14 @@
 #!/bin/sh
+# Install the bundle built by bundle.sh with the same APP_VARIANT.
 set -eu
-SOURCE="$HOME/Library/Caches/deltavee/dist/Deltavee.app"
-DESTINATION="$HOME/Applications/Deltavee.app"
+ROOT=$(dirname -- "$0")
+ROOT=$(CDPATH='' cd -- "$ROOT/.." && pwd -P)
+# shellcheck source=scripts/variant.sh
+. "$ROOT/scripts/variant.sh"
+SOURCE="$HOME/Library/Caches/deltavee/dist/$APP_NAME.app"
+DESTINATION="$HOME/Applications/$APP_NAME.app"
 [ -d "$SOURCE" ] || {
-	printf '%s\n' 'Build and sign the bundle first.' >&2
+	printf '%s: %s does not exist; run "APP_VARIANT=%s sh scripts/bundle.sh" first\n' "${0##*/}" "$SOURCE" "$APP_VARIANT" >&2
 	exit 1
 }
 /usr/bin/codesign --verify --strict "$SOURCE"
