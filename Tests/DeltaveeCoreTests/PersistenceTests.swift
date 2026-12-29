@@ -267,11 +267,13 @@ final class PersistenceTests: CoreTestCase {
     XCTAssertTrue(restored[a.id]!.lastSuccess!.isStale(now: now))
   }
 
-  func testSnapshotStorePreservesUsageWhenSavingTransientCodexDiagnostic() throws {
+  func testSnapshotStoreSavesNewerFailureKindsInAFormOlderVersionsRead() throws {
     let store = try SnapshotStore(directory: temporaryDirectory())
     let id = account().id
     let previous = snapshot(observedAt: now)
-    try store.save([id: .failed(.codexNodeNotFound, lastSuccess: previous)])
-    XCTAssertEqual(try store.load()[id], .failed(.process, lastSuccess: previous))
+    for kind in [FailureKind.codexNodeNotFound, .configDirectoryNotFound] {
+      try store.save([id: .failed(kind, lastSuccess: previous)])
+      XCTAssertEqual(try store.load()[id], .failed(.process, lastSuccess: previous))
+    }
   }
 }

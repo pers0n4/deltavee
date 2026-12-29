@@ -29,11 +29,14 @@ public struct SnapshotStore: Sendable {
     return try JSONDecoder().decode([UUID: AccountState].self, from: Data(contentsOf: file))
   }
   public func save(_ states: [UUID: AccountState]) throws {
-    // Keep the transient startup diagnostic readable by older versions of Deltavee.
+    // Older versions of Deltavee cannot read these failure kinds, so they are saved as `.process`.
     var compatible = states
     for (id, state) in states {
-      if case .failed(.codexNodeNotFound, let lastSuccess) = state {
+      switch state {
+      case .failed(.codexNodeNotFound, let lastSuccess),
+        .failed(.configDirectoryNotFound, let lastSuccess):
         compatible[id] = .failed(.process, lastSuccess: lastSuccess)
+      default: break
       }
     }
     try Persistence.save(compatible, file: directory.appendingPathComponent("snapshots.json"))

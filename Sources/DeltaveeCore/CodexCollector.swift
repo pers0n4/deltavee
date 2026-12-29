@@ -21,8 +21,14 @@ public struct CodexAppServerCollector: Collector {
     do {
       replies = try await transport.read(
         executable: executable, configDir: account.expandedDirectory)
-    } catch let error as CollectError { return .failure(error) } catch {
-      return .failure(CollectError(.process))
+    } catch {
+      var failure = error as? CollectError ?? CollectError(.process)
+      // The CLI exits at startup when the `CODEX_HOME` directory does not exist.
+      // Verified 2026-12-29 against codex-cli 0.180.0.
+      if failure.kind == .process, Paths.isMissingDirectory(account.expandedDirectory) {
+        failure.kind = .configDirectoryNotFound
+      }
+      return .failure(failure)
     }
     // The account reply is applied whether or not the quota request succeeded.
     let email = Self.email(replies.account)

@@ -70,6 +70,13 @@ public enum Paths {
     URL(fileURLWithPath: (path as NSString).expandingTildeInPath).standardizedFileURL.path
       .precomposedStringWithCanonicalMapping
   }
+  /// True only when it is confirmed that no directory exists at `path`. Other errors, such as denied
+  /// access, leave its existence unknown and return false.
+  static func isMissingDirectory(_ path: String) -> Bool {
+    var info = stat()
+    if stat(path, &info) == 0 { return info.st_mode & S_IFMT != S_IFDIR }
+    return errno == ENOENT || errno == ENOTDIR
+  }
   public static func fingerprint(_ value: String) -> String {
     SHA256.hash(data: Data(value.utf8)).map { String(format: "%02x", $0) }.joined()
   }
@@ -186,6 +193,9 @@ public enum FailureKind: Codable, Equatable, Sendable {
   case http(Int)
   case timeout, process, transport, authRequired, statuslineMissing
   case codexNodeNotFound
+  /// No directory exists at the account's configuration path, so the CLI could not start or no login
+  /// or statusline data was found.
+  case configDirectoryNotFound
   /// The stored access token passed its expiry; running the CLI refreshes it without signing in.
   case tokenExpired
 }
@@ -283,6 +293,8 @@ public enum AccountState: Codable, Equatable, Sendable {
       case .http(let code): "HTTP error \(code)"
       case .timeout: "Response timed out"
       case .process: "CLI execution error"
+      case .configDirectoryNotFound:
+        "Configuration directory not found. Check the path in Settings."
       case .codexNodeNotFound:
         "Codex cannot find Node.js. Install the standalone Codex CLI or set a working CLI path."
       case .transport: "Connection error"

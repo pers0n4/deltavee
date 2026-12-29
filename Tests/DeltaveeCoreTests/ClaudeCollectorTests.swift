@@ -591,12 +591,54 @@ final class ClaudeCollectorTests: CoreTestCase {
       XCTAssertThrowsError(try ClaudeUsageCollector.parse(Data(json.utf8), now: now))
     }
   }
-  func testStatuslineOnlyMissingHookIsNotAuthenticationFailure() async {
+  func testMissingLoginNamesMissingConfigDirectory() async throws {
+    let existing = try temporaryDirectory()
+    let missing = existing.appendingPathComponent("none")
+    for (directory, expected) in [
+      (missing, FailureKind.configDirectoryNotFound), (existing, .authRequired),
+    ] {
+      let c = ClaudeUsageCollector(
+        credentials: ClaudeCredentialReader(runner: KeychainRunner(items: [:])),
+        transport: FakeHTTP(), statusline: FakeStatusline(value: snapshot(used: 31)),
+        identity: FakeIdentity(), runner: FakeRunner(), clock: FixedClock(date: now),
+        refresher: nil, claudePath: { nil })
+      let result = await c.fetch(
+        Account(name: "Test", provider: .anthropic, configDir: directory.path))
+      guard case .failure(let error) = result else { return XCTFail("Expected a failure") }
+      XCTAssertEqual(error.kind, expected)
+      XCTAssertEqual(error.fallback?.weeklyUsedPercent, 31)
+    }
+  }
+  func testStoredLoginFailureKeepsItsCauseWithoutConfigDirectory() async throws {
+    let missing = try temporaryDirectory().appendingPathComponent("none")
+    let custom = Account(name: "Test", provider: .anthropic, configDir: missing.path)
+    for (expiry, expected) in [
+      (now.addingTimeInterval(60), FailureKind.authRequired), (now, .tokenExpired),
+    ] {
+      let c = collector(credentials: FakeCredentials(expiry: expiry), http: FakeHTTP(status: 401))
+      guard case .failure(let error) = await c.fetch(custom) else {
+        return XCTFail("Expected a failure")
+      }
+      XCTAssertEqual(error.kind, expected)
+    }
+  }
+  func testStatuslineOnlyNamesMissingConfigDirectory() async throws {
+    let missing = try temporaryDirectory().appendingPathComponent("none")
+    let c = collector(
+      credentials: FakeCredentials(expiry: now), http: FakeHTTP(), source: .statuslineOnly)
+    let result = await c.fetch(
+      Account(name: "Test", provider: .anthropic, configDir: missing.path))
+    guard case .failure(let error) = result else { return XCTFail("Expected a failure") }
+    XCTAssertEqual(error.kind, .configDirectoryNotFound)
+  }
+  func testStatuslineOnlyMissingHookIsNotAuthenticationFailure() async throws {
     let credentials = FakeCredentials(expiry: now)
     let http = FakeHTTP()
     let runner = FakeRunner()
     let c = collector(credentials: credentials, http: http, source: .statuslineOnly, runner: runner)
-    guard case .failure(let error) = await c.fetch(account()) else {
+    let existing = Account(
+      name: "Test", provider: .anthropic, configDir: try temporaryDirectory().path)
+    guard case .failure(let error) = await c.fetch(existing) else {
       return XCTFail("Expected missing hook")
     }
     XCTAssertEqual(error.kind, .statuslineMissing)

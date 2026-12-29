@@ -217,6 +217,36 @@ final class ModelsTests: CoreTestCase {
       Account(name: "Test", provider: .openai, configDir: "/tmp/fake'account/").signInCommand,
       "CODEX_HOME='/tmp/fake'\\''account' codex login")
   }
+  func testMissingDirectoryIsReportedOnlyWhenConfirmed() throws {
+    let root = try temporaryDirectory()
+    let files = FileManager.default
+    let file = root.appendingPathComponent("file")
+    try Data().write(to: file)
+    let brokenLink = root.appendingPathComponent("broken-link")
+    try files.createSymbolicLink(
+      at: brokenLink, withDestinationURL: root.appendingPathComponent("none"))
+    let link = root.appendingPathComponent("link")
+    try files.createSymbolicLink(at: link, withDestinationURL: root)
+    let locked = root.appendingPathComponent("locked")
+    let hidden = locked.appendingPathComponent("hidden")
+    try files.createDirectory(at: hidden, withIntermediateDirectories: true)
+    try files.setAttributes([.posixPermissions: 0], ofItemAtPath: locked.path)
+    defer { try? files.setAttributes([.posixPermissions: 0o700], ofItemAtPath: locked.path) }
+
+    XCTAssertFalse(files.fileExists(atPath: hidden.path), "Access must be denied for this check")
+    let cases: [(URL, Bool)] = [
+      (root.appendingPathComponent("none"), true),
+      (file, true),
+      (file.appendingPathComponent("child"), true),
+      (brokenLink, true),
+      (root, false),
+      (link, false),
+      (hidden, false),
+    ]
+    for (url, expected) in cases {
+      XCTAssertEqual(Paths.isMissingDirectory(url.path), expected, url.lastPathComponent)
+    }
+  }
   func testFailureMessagesAreEnglishWithAndWithoutPreviousUsage() {
     let cases: [(FailureKind, String)] = [
       (.binaryNotFound, "CLI not found"),
@@ -226,6 +256,10 @@ final class ModelsTests: CoreTestCase {
       (.http(503), "HTTP error 503"),
       (.timeout, "Response timed out"),
       (.process, "CLI execution error"),
+      (
+        .configDirectoryNotFound,
+        "Configuration directory not found. Check the path in Settings."
+      ),
       (.transport, "Connection error"),
       (.authRequired, "Sign-in required"),
       (.tokenExpired, "Token expired"),

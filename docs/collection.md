@@ -95,6 +95,8 @@ If Deltavee reports `Codex cannot find Node.js`, the selected launcher could not
 
 For either CLI, Deltavee adds the selected executable's directory to the child process's `PATH` without following symlinks. This lets a launcher find `node` installed alongside it. Deltavee does not load shell startup files. If a launcher or shim needs Node in a different directory or depends on shell initialization, setting the path alone may not be sufficient.
 
+If Deltavee reports `Configuration directory not found`, no directory exists at the path set for that account. Correct the path in the account settings. For a new account, create the directory and sign in as described in [Adding Accounts](../README.md#adding-accounts).
+
 Set each account's config directory in Deltavee's account settings; these control `CODEX_HOME` and `CLAUDE_CONFIG_DIR` for launched CLIs. Shell API-key, OAuth-token, and custom-endpoint environment variables do not override the app's CLI authentication or endpoints. Standard proxy and locale settings can be inherited.
 
 ## Local Data and Privacy

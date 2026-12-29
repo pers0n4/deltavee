@@ -403,7 +403,11 @@ public struct ClaudeUsageCollector: Collector {
     // identity file there is no email, so any email from an earlier source is cleared.
     if source == .statuslineOnly {
       guard let snapshot = statusline.read(configDir: account.expandedDirectory, now: clock.now())
-      else { return .failure(CollectError(.statuslineMissing, email: .absent)) }
+      else {
+        let missing = Paths.isMissingDirectory(account.expandedDirectory)
+        return .failure(
+          CollectError(missing ? .configDirectoryNotFound : .statuslineMissing, email: .absent))
+      }
       return .success(CollectedUsage(snapshot, email: .absent))
     }
     var variable: ClaudeConfigDirVariable?
@@ -450,10 +454,15 @@ public struct ClaudeUsageCollector: Collector {
       let login = identity.read(configDir: account.expandedDirectory, variable: variable)
       var fallback = statusline.read(configDir: account.expandedDirectory, now: clock.now())
       fallback?.identityFingerprint = login.fingerprint
+      var kind = collectError?.kind ?? .transport
+      // `variable` is nil only when no login was found. A stored login that failed keeps its own cause.
+      if variable == nil, kind == .authRequired,
+        Paths.isMissingDirectory(account.expandedDirectory)
+      {
+        kind = .configDirectoryNotFound
+      }
       return .failure(
-        CollectError(
-          collectError?.kind ?? .transport, fallback: fallback, retryAt: collectError?.retryAt,
-          email: login.email))
+        CollectError(kind, fallback: fallback, retryAt: collectError?.retryAt, email: login.email))
     }
   }
   /// Longest `Retry-After` honored; a larger value is clamped so a bad header cannot stop polling for days.

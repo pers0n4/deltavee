@@ -19,6 +19,10 @@ private actor FakeRPC: CodexRPCTransport {
     return CodexAppServerReplies(rateLimits: data, account: account)
   }
 }
+private struct FailingRPC: CodexRPCTransport {
+  let error: any Error
+  func rateLimits(executable: String, configDir: String) async throws -> Data { throw error }
+}
 /// Conforms with only the original requirement, as an existing `DeltaveeCore` client would.
 private struct RateLimitsOnlyRPC: CodexRPCTransport {
   let data: Data
@@ -70,6 +74,26 @@ final class CodexCollectorTests: CoreTestCase {
       XCTAssertThrowsError(try CodexAppServerCollector.parse(Data(json.utf8), now: now)) { error in
         XCTAssertEqual((error as? CollectError)?.kind, expected)
       }
+    }
+  }
+  func testCodexStartupFailureNamesMissingConfigDirectory() async throws {
+    let existing = try temporaryDirectory()
+    let missing = existing.appendingPathComponent("none")
+    let cases: [(any Error, URL, FailureKind)] = [
+      (CollectError(.process), missing, .configDirectoryNotFound),
+      (CocoaError(.fileWriteUnknown), missing, .configDirectoryNotFound),
+      (CollectError(.process), existing, .process),
+      (CollectError(.timeout), missing, .timeout),
+      (CollectError(.codexNodeNotFound), missing, .codexNodeNotFound),
+    ]
+    for (error, directory, expected) in cases {
+      let c = CodexAppServerCollector(
+        transport: FailingRPC(error: error), clock: FixedClock(date: now),
+        executable: { "/fake/codex" })
+      let result = await c.fetch(
+        Account(name: "Test", provider: .openai, configDir: directory.path))
+      guard case .failure(let failure) = result else { return XCTFail("Expected a failure") }
+      XCTAssertEqual(failure.kind, expected)
     }
   }
   func testCodexCollectorUsesInjectedTransportAndClock() async throws {
