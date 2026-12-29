@@ -294,7 +294,7 @@ public enum AccountState: Codable, Equatable, Sendable {
       case .timeout: "Response timed out"
       case .process: "CLI execution error"
       case .configDirectoryNotFound:
-        "Configuration directory not found. Check the path in Settings."
+        "Configuration directory not found. Check the path in Accounts."
       case .codexNodeNotFound:
         "Codex cannot find Node.js. Install the standalone Codex CLI or set a working CLI path."
       case .transport: "Connection error"

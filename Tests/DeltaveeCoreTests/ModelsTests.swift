@@ -258,7 +258,7 @@ final class ModelsTests: CoreTestCase {
       (.process, "CLI execution error"),
       (
         .configDirectoryNotFound,
-        "Configuration directory not found. Check the path in Settings."
+        "Configuration directory not found. Check the path in Accounts."
       ),
       (.transport, "Connection error"),
       (.authRequired, "Sign-in required"),
