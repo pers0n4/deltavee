@@ -134,7 +134,8 @@ Before adding accounts, read [How It Collects Usage](#how-it-collects-usage), in
 
    ```bash
    codex login                                     # default account (~/.codex)
-   CODEX_HOME="$HOME/.codex-personal" codex login  # additional account, e.g. personal
+   mkdir -p "$HOME/.codex-personal"                # additional account, e.g. personal: create the directory first
+   CODEX_HOME="$HOME/.codex-personal" codex login
    ```
 
    For additional accounts, use the same absolute path, without a trailing slash, in the CLI environment variable and the account settings in Deltavee.

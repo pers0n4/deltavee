@@ -134,7 +134,8 @@ open ~/Applications/Deltavee.app
 
    ```bash
    codex login                                     # 기본 계정(~/.codex)
-   CODEX_HOME="$HOME/.codex-personal" codex login  # 추가 계정(예: 개인)
+   mkdir -p "$HOME/.codex-personal"                # 추가 계정(예: 개인): 디렉터리를 먼저 생성
+   CODEX_HOME="$HOME/.codex-personal" codex login
    ```
 
    추가 계정은 CLI 환경 변수와 앱의 계정 설정에 같은 절대 경로를 지정합니다. 경로 끝에는 슬래시를 붙이지 않습니다.
